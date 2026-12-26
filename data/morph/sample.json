@@ -1,0 +1,458 @@
+{
+  "стали": [
+    {
+      "normal_form": "стать",
+      "tag": "VERB,perf,intr plur,past,indc",
+      "prefix": "",
+      "suffix": "ли"
+    },
+    {
+      "normal_form": "сталь",
+      "tag": "NOUN,inan,femn sing,gent",
+      "prefix": "",
+      "suffix": "и"
+    },
+    {
+      "normal_form": "сталь",
+      "tag": "NOUN,inan,femn sing,datv",
+      "prefix": "",
+      "suffix": "и"
+    },
+    {
+      "normal_form": "сталь",
+      "tag": "NOUN,inan,femn sing,loct",
+      "prefix": "",
+      "suffix": "и"
+    },
+    {
+      "normal_form": "сталь",
+      "tag": "NOUN,inan,femn plur,nomn",
+      "prefix": "",
+      "suffix": "и"
+    },
+    {
+      "normal_form": "сталь",
+      "tag": "NOUN,inan,femn plur,accs",
+      "prefix": "",
+      "suffix": "и"
+    }
+  ],
+  "сталь": [
+    {
+      "normal_form": "сталь",
+      "tag": "NOUN,inan,femn sing,nomn",
+      "prefix": "",
+      "suffix": "ь"
+    },
+    {
+      "normal_form": "сталь",
+      "tag": "NOUN,inan,femn sing,accs",
+      "prefix": "",
+      "suffix": "ь"
+    }
+  ],
+  "дома": [
+    {
+      "normal_form": "дома",
+      "tag": "ADVB",
+      "prefix": "",
+      "suffix": ""
+    },
+    {
+      "normal_form": "дом",
+      "tag": "NOUN,inan,masc sing,gent",
+      "prefix": "",
+      "suffix": "а"
+    },
+    {
+      "normal_form": "дом",
+      "tag": "NOUN,inan,masc plur,nomn",
+      "prefix": "",
+      "suffix": "а"
+    },
+    {
+      "normal_form": "дом",
+      "tag": "NOUN,inan,masc plur,accs",
+      "prefix": "",
+      "suffix": "а"
+    }
+  ],
+  "дом": [
+    {
+      "normal_form": "дом",
+      "tag": "NOUN,inan,masc sing,nomn",
+      "prefix": "",
+      "suffix": ""
+    },
+    {
+      "normal_form": "дом",
+      "tag": "NOUN,inan,masc sing,accs",
+      "prefix": "",
+      "suffix": ""
+    }
+  ],
+  "леса": [
+    {
+      "normal_form": "леса",
+      "tag": "NOUN,inan,femn sing,nomn",
+      "prefix": "",
+      "suffix": "а"
+    },
+    {
+      "normal_form": "лес",
+      "tag": "NOUN,inan,masc sing,gent",
+      "prefix": "",
+      "suffix": "а"
+    },
+    {
+      "normal_form": "лес",
+      "tag": "NOUN,inan,masc plur,nomn",
+      "prefix": "",
+      "suffix": "а"
+    },
+    {
+      "normal_form": "лес",
+      "tag": "NOUN,inan,masc plur,accs",
+      "prefix": "",
+      "suffix": "а"
+    }
+  ],
+  "лес": [
+    {
+      "normal_form": "леса",
+      "tag": "NOUN,inan,femn plur,gent",
+      "prefix": "",
+      "suffix": ""
+    },
+    {
+      "normal_form": "лес",
+      "tag": "NOUN,inan,masc sing,nomn",
+      "prefix": "",
+      "suffix": ""
+    },
+    {
+      "normal_form": "лес",
+      "tag": "NOUN,inan,masc sing,accs",
+      "prefix": "",
+      "suffix": ""
+    }
+  ],
+  "мёд": [
+    {
+      "normal_form": "мёд",
+      "tag": "NOUN,inan,masc sing,nomn",
+      "prefix": "",
+      "suffix": "ёд"
+    },
+    {
+      "normal_form": "мёд",
+      "tag": "NOUN,inan,masc sing,accs",
+      "prefix": "",
+      "suffix": "ёд"
+    }
+  ],
+  "мед": [
+    {
+      "normal_form": "мёд",
+      "tag": "NOUN,inan,masc sing,nomn",
+      "prefix": "",
+      "suffix": "ёд"
+    },
+    {
+      "normal_form": "мёд",
+      "tag": "NOUN,inan,masc sing,accs",
+      "prefix": "",
+      "suffix": "ёд"
+    }
+  ],
+  "озера": [
+    {
+      "normal_form": "озеро",
+      "tag": "NOUN,inan,neut sing,gent",
+      "prefix": "",
+      "suffix": "ера"
+    }
+  ],
+  "озёра": [
+    {
+      "normal_form": "озеро",
+      "tag": "NOUN,inan,neut plur,nomn",
+      "prefix": "",
+      "suffix": "ёра"
+    },
+    {
+      "normal_form": "озеро",
+      "tag": "NOUN,inan,neut plur,accs",
+      "prefix": "",
+      "suffix": "ёра"
+    }
+  ],
+  "ёж": [
+    {
+      "normal_form": "ёж",
+      "tag": "NOUN,anim,masc sing,nomn",
+      "prefix": "",
+      "suffix": "ёж"
+    },
+    {
+      "normal_form": "ёж",
+      "tag": "NOUN,inan,masc sing,nomn",
+      "prefix": "",
+      "suffix": "ёж"
+    },
+    {
+      "normal_form": "ёж",
+      "tag": "NOUN,inan,masc sing,accs",
+      "prefix": "",
+      "suffix": "ёж"
+    }
+  ],
+  "ежик": [
+    {
+      "normal_form": "ёжик",
+      "tag": "NOUN,anim,masc sing,nomn",
+      "prefix": "",
+      "suffix": ""
+    }
+  ],
+  "идти": [
+    {
+      "normal_form": "идти",
+      "tag": "INFN,impf,intr",
+      "prefix": "",
+      "suffix": "идти"
+    }
+  ],
+  "шёл": [
+    {
+      "normal_form": "идти",
+      "tag": "VERB,impf,intr masc,sing,past,indc",
+      "prefix": "",
+      "suffix": "шёл"
+    }
+  ],
+  "шедший": [
+    {
+      "normal_form": "идти",
+      "tag": "PRTF,impf,intr,past,actv masc,sing,nomn",
+      "prefix": "",
+      "suffix": "шедший"
+    },
+    {
+      "normal_form": "идти",
+      "tag": "PRTF,impf,intr,past,actv inan,masc,sing,accs",
+      "prefix": "",
+      "suffix": "шедший"
+    }
+  ],
+  "красивее": [
+    {
+      "normal_form": "красивый",
+      "tag": "COMP,Qual",
+      "prefix": "",
+      "suffix": "сивее"
+    }
+  ],
+  "наиневероятнейший": [
+    {
+      "normal_form": "невероятный",
+      "tag": "ADJF,Supr,Qual masc,sing,nomn",
+      "prefix": "наи",
+      "suffix": "нейший"
+    },
+    {
+      "normal_form": "невероятный",
+      "tag": "ADJF,Supr,Qual inan,masc,sing,accs",
+      "prefix": "наи",
+      "suffix": "нейший"
+    }
+  ],
+  "по-русски": [
+    {
+      "normal_form": "по-русски",
+      "tag": "ADVB",
+      "prefix": "",
+      "suffix": ""
+    }
+  ],
+  "интернет-магазина": [
+    {
+      "normal_form": "интернет-магазин",
+      "tag": "NOUN,inan,masc sing,gent",
+      "prefix": "",
+      "suffix": "а"
+    }
+  ],
+  "котёнок": [
+    {
+      "normal_form": "котёнок",
+      "tag": "NOUN,anim,masc sing,nomn",
+      "prefix": "",
+      "suffix": "ёнок"
+    }
+  ],
+  "зеркало": [
+    {
+      "normal_form": "зеркало",
+      "tag": "NOUN,inan,neut sing,nomn",
+      "prefix": "",
+      "suffix": "о"
+    },
+    {
+      "normal_form": "зеркало",
+      "tag": "NOUN,inan,neut sing,accs",
+      "prefix": "",
+      "suffix": "о"
+    }
+  ],
+  "падеж": [
+    {
+      "normal_form": "падеж",
+      "tag": "NOUN,inan,masc sing,nomn",
+      "prefix": "",
+      "suffix": ""
+    },
+    {
+      "normal_form": "падеж",
+      "tag": "NOUN,inan,masc sing,accs",
+      "prefix": "",
+      "suffix": ""
+    }
+  ],
+  "борщевик": [
+    {
+      "normal_form": "борщевик",
+      "tag": "NOUN,inan,masc sing,nomn",
+      "prefix": "",
+      "suffix": ""
+    },
+    {
+      "normal_form": "борщевик",
+      "tag": "NOUN,inan,masc sing,accs",
+      "prefix": "",
+      "suffix": ""
+    }
+  ],
+  "привет": [
+    {
+      "normal_form": "привет",
+      "tag": "INTJ",
+      "prefix": "",
+      "suffix": ""
+    },
+    {
+      "normal_form": "привет",
+      "tag": "NOUN,inan,masc sing,nomn",
+      "prefix": "",
+      "suffix": ""
+    },
+    {
+      "normal_form": "привет",
+      "tag": "NOUN,inan,masc sing,accs",
+      "prefix": "",
+      "suffix": ""
+    }
+  ],
+  "Москва": [
+    {
+      "normal_form": "москва",
+      "tag": "NOUN,inan,femn,Sgtm,Geox sing,nomn",
+      "prefix": "",
+      "suffix": "а"
+    }
+  ],
+  "Пушкин": [
+    {
+      "normal_form": "пушкин",
+      "tag": "NOUN,inan,masc,Geox sing,nomn",
+      "prefix": "",
+      "suffix": ""
+    },
+    {
+      "normal_form": "пушкин",
+      "tag": "NOUN,inan,masc,Geox sing,accs",
+      "prefix": "",
+      "suffix": ""
+    },
+    {
+      "normal_form": "пушкин",
+      "tag": "NOUN,anim,masc,Sgtm,Surn sing,nomn",
+      "prefix": "",
+      "suffix": ""
+    }
+  ],
+  "три": [
+    {
+      "normal_form": "три",
+      "tag": "NUMR nomn",
+      "prefix": "",
+      "suffix": "и"
+    },
+    {
+      "normal_form": "три",
+      "tag": "NUMR inan,accs",
+      "prefix": "",
+      "suffix": "и"
+    },
+    {
+      "normal_form": "тереть",
+      "tag": "VERB,impf,tran sing,impr,excl",
+      "prefix": "",
+      "suffix": "ри"
+    }
+  ],
+  "пятый": [
+    {
+      "normal_form": "пятый",
+      "tag": "ADJF,Anum masc,sing,nomn",
+      "prefix": "",
+      "suffix": "ый"
+    },
+    {
+      "normal_form": "пятый",
+      "tag": "ADJF,Anum inan,masc,sing,accs",
+      "prefix": "",
+      "suffix": "ый"
+    }
+  ],
+  "бежать": [
+    {
+      "normal_form": "бежать",
+      "tag": "INFN,perf,intr",
+      "prefix": "",
+      "suffix": "жать"
+    },
+    {
+      "normal_form": "бежать",
+      "tag": "INFN,impf,intr",
+      "prefix": "",
+      "suffix": "жать"
+    }
+  ],
+  "бегу": [
+    {
+      "normal_form": "бег",
+      "tag": "NOUN,inan,masc,Sgtm sing,datv",
+      "prefix": "",
+      "suffix": "у"
+    },
+    {
+      "normal_form": "бег",
+      "tag": "NOUN,inan,masc,Sgtm sing,loc2",
+      "prefix": "",
+      "suffix": "у"
+    },
+    {
+      "normal_form": "бежать",
+      "tag": "VERB,perf,intr sing,1per,futr,indc",
+      "prefix": "",
+      "suffix": "гу"
+    },
+    {
+      "normal_form": "бежать",
+      "tag": "VERB,impf,intr sing,1per,pres,indc",
+      "prefix": "",
+      "suffix": "гу"
+    }
+  ]
+}

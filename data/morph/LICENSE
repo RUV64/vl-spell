@@ -1,0 +1,13 @@
+Морфологические данные ruspellob
+================================
+
+Словари морфологии распространяются на условиях OpenCorpora лицензии
+Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0).
+
+Источник: OpenCorpora (http://opencorpora.org/), ревизия 417260 (2025),
+через пакет mawo-pymorphy3 (https://github.com/mawo-ru/mawo-pymorphy3, MIT),
+форк pymorphy3 (https://github.com/no-plagiarism/pymorphy3, MIT) и pymorphy2
+(https://github.com/pymorphy2/pymorphy2, MIT, автор Mikhail Korobov).
+
+Данные предоставляются «как есть». При распространении производных словарей
+сохраняется лицензия CC BY-SA 3.0 и эта атрибуция.

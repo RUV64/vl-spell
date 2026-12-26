@@ -1,0 +1,35 @@
+{
+  "name": "obsidian-vl-spell",
+  "version": "2.0.0",
+  "description": "Russian spellchecker and grammar checker for Obsidian (offline)",
+  "main": "main.js",
+  "packageManager": "pnpm@12.30.1",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "deploy": "node scripts/deploy.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "esbuild tests/*.test.ts --bundle --platform=node --format=cjs --outdir=.tmp --out-extension:.js=.cjs && node --test .tmp/*.test.cjs",
+    "coverage": "node scripts/coverage.mjs",
+    "lint": "oxlint .",
+    "lint:obsidian": "eslint .",
+    "release:notes": "node scripts/release-notes.mjs",
+    "fetch:dictionary": "node scripts/fetch-dictionary.mjs",
+    "morph:fetch": "node scripts/fetch-morphology.mjs",
+    "morph:build": "python3 scripts/build-morphology.py",
+    "check": "pnpm run typecheck && pnpm test && pnpm run build"
+  },
+  "devDependencies": {
+    "@codemirror/lint": "^6.0.0",
+    "@codemirror/state": "^6.0.0",
+    "@codemirror/view": "^6.0.0",
+    "@types/node": "^20.0.0",
+    "esbuild": "^0.20.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "0.6.0",
+    "fflate": "^0.8.4",
+    "obsidian": "latest",
+    "oxlint": "^1.96.0",
+    "typescript": "^5.0.0"
+  }
+}

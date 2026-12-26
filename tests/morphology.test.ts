@@ -1,0 +1,275 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { Tag } from "../src/core/morphology/tag";
+import { createMorphAnalyzer, reshapeSuggestions, checkGrammar, parseParadigms, normalizeMeta, defaultSubstitutes, type MorphologyData } from "../src/core/morphology";
+import { SpellcheckerCore } from "../src/core/spellchecker-core";
+
+// ─── Синтетические данные (без DAWG) ────────────────────────────────
+
+test("parseParadigms разбирает LE uint16", () => {
+    // count=1, para: len=2, значения [0,1,2,3, 0,0]
+    const bytes = new Uint8Array([
+        1, 0, // count
+        6, 0, // len
+        0, 0, 1, 0, 2, 0, 3, 0, 0, 0, 0, 0,
+    ]);
+    const paradigms = parseParadigms(bytes);
+    assert.equal(paradigms.length, 1);
+    assert.deepEqual(Array.from(paradigms[0]), [0, 1, 2, 3, 0, 0]);
+});
+
+test("Tag: POS, граммемы, продуктивность, редкие падежи", () => {
+    const tag = new Tag("NOUN,anim,masc sing,nomn");
+    assert.equal(tag.pos, "NOUN");
+    assert.ok(tag.grammemes.has("sing"));
+    assert.ok(tag.grammemes.has("nomn"));
+    assert.equal(tag.isProductive(), true);
+    assert.equal(new Tag("PREP").isProductive(), false);
+
+    const fixed = Tag.fixRareCases(new Set(["loc2", "gen2"]));
+    assert.deepEqual([...fixed].sort(), ["gent", "loct"]);
+});
+
+// ─── Реальные данные (data/morph) — если загружены ──────────────────
+
+const dir = join(process.cwd(), "data", "morph");
+const hasData = existsSync(join(dir, "words.dawg"));
+
+function loadData(): MorphologyData {
+    return {
+        words: new Uint8Array(readFileSync(join(dir, "words.dawg"))),
+        paradigms: new Uint8Array(readFileSync(join(dir, "paradigms.array"))),
+        suffixes: JSON.parse(readFileSync(join(dir, "suffixes.json"), "utf8")),
+        gramtab: JSON.parse(readFileSync(join(dir, "gramtab-opencorpora-int.json"), "utf8")),
+        grammemes: JSON.parse(readFileSync(join(dir, "grammemes.json"), "utf8")),
+        meta: JSON.parse(readFileSync(join(dir, "meta.json"), "utf8")),
+    };
+}
+
+test("морфология: словарь читается, известные слова находятся", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+
+    assert.equal(morph.isKnown("привет"), true);
+    assert.equal(morph.isKnown("котёнок"), true);
+    assert.equal(morph.isKnown("абракадабракс"), false);
+
+    const стали = morph.parse("стали");
+    assert.ok(стали.some((p) => p.normalForm === "стать" && p.tag.pos === "VERB"));
+    assert.ok(стали.some((p) => p.normalForm === "сталь" && p.tag.pos === "NOUN"));
+
+    // ё через е
+    const мед = morph.parse("мед");
+    assert.ok(мед.some((p) => p.normalForm === "мёд"));
+});
+
+test("морфология: склонение", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const стол = morph.parse("стол").find((p) => p.tag.pos === "NOUN");
+    assert.ok(стол);
+
+    const plural = morph.inflect(стол!, new Set(["plur", "nomn"]));
+    assert.equal(plural?.word, "столы");
+
+    const datv = morph.inflect(стол!, new Set(["sing", "datv"]));
+    assert.equal(datv?.word, "столу");
+});
+
+test("морфология: соответствие golden-сэмплу", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const sample = JSON.parse(readFileSync(join(dir, "sample.json"), "utf8")) as Record<string, Array<{ normal_form: string; tag: string }>>;
+
+    for (const [word, expected] of Object.entries(sample)) {
+        const got = new Set(morph.parse(word).map((p) => `${p.normalForm}|${p.tag.raw}`));
+        for (const e of expected) {
+            assert.ok(got.has(`${e.normal_form}|${e.tag}`), `${word}: нет разбора ${e.normal_form}|${e.tag}`);
+        }
+    }
+});
+
+test("морфология: предсказание неизвестного слова", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    // Выдуманное слово с типичным суффиксом должно получить продуктивный разбор.
+    const parses = morph.parse("глокая");
+    assert.ok(parses.length > 0);
+    assert.ok(parses.some((p) => p.tag.pos === "ADJF" || p.tag.pos === "NOUN"));
+});
+
+test("морфология: подсказки в нужной форме", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    // «картины» — форма мн.ч. им.п.; подсказку «картина» приводим к той же форме.
+    const out = reshapeSuggestions(morph, "картины", ["картина"]);
+    assert.ok(out.includes("картины"), JSON.stringify(out));
+});
+
+test("морфология: валидация слов через OpenCorpora", { skip: !hasData }, () => {
+    const core = new SpellcheckerCore(false, false, false);
+    core.morphology = createMorphAnalyzer(loadData());
+
+    assert.equal(core.isWordValid("ёжик"), true);
+    assert.equal(core.isWordValid("котёнок"), true);
+    assert.equal(core.isWordValid("абракадабракс"), false);
+});
+
+test("грамматика: согласование прилагательного с существительным", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "красивая стол стоит.");
+    const adj = issues.find((i) => i.kind === "agreement-adj-noun");
+    assert.ok(adj, JSON.stringify(issues));
+    assert.ok(adj!.replacements.includes("красивый"), JSON.stringify(adj));
+});
+
+test("грамматика: согласование числительного с существительным", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "5 книга лежит.");
+    const num = issues.find((i) => i.kind === "agreement-num-noun");
+    assert.ok(num, JSON.stringify(issues));
+    assert.equal(num!.replacements[0], "5 книг");
+});
+
+test("грамматика: пропущенная запятая перед «а»", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Я пришёл а он ушёл.");
+    const p = issues.find((i) => i.kind === "punctuation");
+    assert.ok(p, JSON.stringify(issues));
+    assert.deepEqual(p!.replacements, [", "]);
+});
+
+test("грамматика: согласование сказуемого (прош. время)", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Мальчик пошла домой.");
+    const sp = issues.find((i) => i.kind === "agreement-subject-predicate");
+    assert.ok(sp, JSON.stringify(issues));
+    assert.equal(sp!.replacements[0], "пошёл");
+});
+
+test("грамматика: числительное словом", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "пять книга лежит.");
+    const num = issues.find((i) => i.kind === "agreement-num-noun");
+    assert.ok(num, JSON.stringify(issues));
+    assert.equal(num!.replacements[0], "пять книг");
+});
+
+test("грамматика: запятая перед «что»", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Я знаю что он придёт.");
+    const p = issues.find((i) => i.kind === "punctuation" && i.word.toLowerCase() === "что");
+    assert.ok(p, JSON.stringify(issues));
+});
+
+test("грамматика: исключения подавляют проблемы", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const text = "пять книга лежит.";
+    assert.ok(checkGrammar(morph, text).length > 0);
+    assert.deepEqual(checkGrammar(morph, text, new Set(["пять книга"])), []);
+});
+
+test("грамматика: тумблеры отключают правила", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const text = "пять книга лежит.";
+    assert.ok(checkGrammar(morph, text).length > 0);
+    assert.deepEqual(checkGrammar(morph, text, undefined, { "agreement-num-noun": false }), []);
+});
+
+test("грамматика: корректные предложения без ложных срабатываний", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    for (const text of [
+        "Мальчик пошёл домой.",
+        "Дети пришли поздно.",
+        "Мы купили 5 книг.",
+        "Взяли пять книг.",
+        "Я знаю, что он придёт.",
+        "Он пришёл, а она ушла.",
+        "Работа была быстрой.",
+    ]) {
+        assert.deepEqual(checkGrammar(morph, text), [], `ложное срабатывание: "${text}"`);
+    }
+});
+
+test("морфология: неизвестное короткое слово — UNKN, лексема = сам разбор", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const u = morph.parse("ыы")[0];
+    assert.equal(u.tag.pos, "UNKN");
+    assert.equal(u.paraId, -1);
+    assert.equal(morph.getLexeme(u).length, 1);
+});
+
+test("морфология: лексема и редкий падеж", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const стол = morph.parse("стол").find((p) => p.tag.pos === "NOUN");
+    assert.ok(стол);
+    assert.ok(morph.getLexeme(стол!).length >= 10);
+    const rare = morph.inflect(стол!, new Set(["loc2"]));
+    assert.ok(rare && rare.word.startsWith("стол"));
+});
+
+test("морфология: предсказанный разбор имеет пониженный score", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const p = morph.parse("глокая")[0];
+    assert.ok(p.score < 1 && p.score > 0);
+});
+
+test("грамматика: числительное 11–14", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "11 книга лежит.");
+    const num = issues.find((i) => i.kind === "agreement-num-noun");
+    assert.equal(num?.replacements[0], "11 книг");
+});
+
+test("грамматика: цепочка прилагательных", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "красивая новый стол");
+    assert.ok(issues.some((i) => i.kind === "agreement-adj-noun"));
+});
+
+test("грамматика: запятая перед «который»", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Дом который стоит на углу старый.");
+    assert.ok(issues.some((i) => i.kind === "punctuation"));
+});
+
+test("грамматика: составной союз не даёт ложной запятой", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Я устал потому что шёл долго.");
+    assert.ok(!issues.some((i) => i.kind === "punctuation"), JSON.stringify(issues));
+});
+
+test("морфология: длинное слово без кандидатов — UNKN", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    assert.equal(morph.parse("ъъъъ")[0].tag.pos, "UNKN");
+});
+
+test("морфология: лексема предсказанного разбора", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const p = morph.parse("глокая")[0];
+    assert.ok(morph.getLexeme(p).length >= 1);
+});
+
+test("normalizeMeta: массив пар и объект", () => {
+    assert.deepEqual(normalizeMeta([["a", 1], ["b", 2]]), { a: 1, b: 2 });
+    assert.deepEqual(normalizeMeta({ x: 1 }), { x: 1 });
+    assert.deepEqual(normalizeMeta(null), {});
+});
+
+test("defaultSubstitutes: е→ё", () => {
+    assert.equal(defaultSubstitutes().get("е"), "ё");
+});
+
+test("parseParadigms: пусто", () => {
+    assert.deepEqual(parseParadigms(new Uint8Array([0, 0])), []);
+});
+
+test("морфология: inflect одну форму и null", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const стол = morph.parse("стол").find((p) => p.tag.pos === "NOUN");
+    assert.equal(morph.inflect(стол!, new Set(["sing", "nomn"]))?.word, "стол");
+    assert.equal(morph.inflect(стол!, new Set(["perf"])), null);
+});
+
+test("морфология: пустая строка — UNKN", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    assert.equal(morph.parse("")[0].tag.pos, "UNKN");
+});

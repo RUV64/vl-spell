@@ -1,0 +1,261 @@
+/**
+ * Ядро проверки орфографии (русский язык, движок Hunspell).
+ *
+ * .. module:: core.spellchecker_core
+ *    :synopsis: Словари, проверка слов/текста, подсказки и автоисправления.
+ *
+ * Полностью офлайн. Модуль не зависит от Obsidian API. Морфология и составные
+ * слова — забота движка :class:`core.hunspell.HunspellDictionary`. Пользовательский
+ * и игнорируемый словари, а также правила автозамены — здесь.
+ */
+
+import { AutoReplacement, SpellError } from "../types";
+import { MAX_CACHE_SIZE, MAX_SUGGESTIONS } from "./constants";
+import { HunspellDictionary } from "./hunspell";
+import { tryFixLatinMix } from "./latin-cyrillic";
+import type { MorphAnalyzer } from "./morphology";
+import { reshapeSuggestions } from "./morphology/suggest";
+import {
+    hasCyrillic as tokenizerHasCyrillic,
+    isNumeric,
+    iterateWords,
+    normalizeForLookup,
+    stripTypographyArtifacts,
+} from "./tokenizer";
+
+/**
+ * Ядро спеллчекера: хранит словари, выполняет проверку и предлагает исправления.
+ *
+ * :param checkUppercase: Проверять ли слова, состоящие целиком из заглавных букв.
+ * :param checkWithDigits: Проверять ли слова, содержащие цифры.
+ * :param useAutoReplacements: Использовать ли правила автозамены.
+ */
+export class SpellcheckerCore {
+    /** Основной словарь Hunspell (``null``, пока не загружен). */
+    public dictionary: HunspellDictionary | null = null;
+
+    /** Флаг готовности основного словаря. */
+    public dictionaryLoaded = false;
+
+    /** Пользовательский словарь (``user_dictionary.json``). */
+    public readonly userDictionary: Set<string> = new Set();
+
+    /** Постоянно игнорируемые слова (``ignored_words.json``). */
+    public readonly ignoredWords: Set<string> = new Set();
+
+    /** Слова, игнорируемые в текущей сессии (не сохраняются на диск). */
+    public readonly sessionIgnored: Set<string> = new Set();
+
+    /** Правила автозамены (``auto_replacements.json``). */
+    public autoReplacements: AutoReplacement[] = [];
+
+    /** Морфологический анализатор (необязательно; для подсказок и валидации). */
+    public morphology: MorphAnalyzer | null = null;
+
+    /** LRU-кэш подсказок: ключ — нормализованное слово в нижнем регистре. */
+    private readonly suggestionsCache = new Map<string, string[]>();
+
+    constructor(
+        public checkUppercase: boolean,
+        public checkWithDigits: boolean,
+        public useAutoReplacements: boolean,
+    ) {}
+
+    /** Проверяет наличие кириллицы в строке. */
+    public hasCyrillic(word: string): boolean {
+        return tokenizerHasCyrillic(word);
+    }
+
+    /** Снимает типографские артефакты (U+00AD, U+00A0) со строки. */
+    public stripTypographyArtifacts(text: string): string {
+        return stripTypographyArtifacts(text);
+    }
+
+    /** Сообщает, загружен ли основной словарь. */
+    public isDictionaryReady(): boolean {
+        return this.dictionaryLoaded && this.dictionary !== null;
+    }
+
+    /** Есть ли слово в основном или пользовательском словаре. */
+    private dictionaryHas(word: string): boolean {
+        if (this.userDictionary.has(word.toLowerCase())) return true;
+        return this.dictionary?.has(word) ?? false;
+    }
+
+    /**
+     * Определяет, считается ли слово корректным (не ошибкой).
+     *
+     * Проверяет игнорируемые множества, словари и фильтры (прописные слова,
+     * слова с цифрами).
+     */
+    public isWordValid(word: string): boolean {
+        const normalized = normalizeForLookup(word);
+        if (!normalized) return true; // слово из одних \u00AD/\u00A0
+
+        const lower = normalized.toLowerCase();
+        if (this.sessionIgnored.has(lower)) return true;
+        if (this.ignoredWords.has(lower)) return true;
+        if (this.userDictionary.has(lower)) return true;
+        if (this.dictionary?.has(normalized)) return true;
+        // Морфология: признаём слово корректным, если оно есть в OpenCorpora.
+        if (this.morphology?.isKnown(normalized)) return true;
+
+        if (!this.checkUppercase && /^[А-ЯЁ]+$/.test(normalized)) return true;
+        if (!this.checkWithDigits && /\d/.test(normalized)) return true;
+
+        return false;
+    }
+
+    /**
+     * Возвращает варианты исправления слова (до :data:`core.constants.MAX_SUGGESTIONS`).
+     *
+     * Приоритет источников:
+     *
+     * 1. Точные автозамены (без учёта регистра, без regex);
+     * 2. Исправление смешения латиницы/кириллицы (если результат есть в словаре);
+     * 3. Подсказки движка Hunspell (аффиксы, замены, расстояние редактирования).
+     *
+     * Результат кэшируется (LRU).
+     */
+    public getSuggestions(word: string): string[] {
+        const normalized = normalizeForLookup(word);
+        if (!normalized) return [];
+
+        const lower = normalized.toLowerCase();
+        const cached = this.suggestionsCache.get(lower);
+        if (cached) return cached;
+
+        // 1. Автозамены (точное совпадение без учёта регистра).
+        if (this.useAutoReplacements) {
+            for (const rule of this.autoReplacements) {
+                if (rule.pattern.toLowerCase() === lower) {
+                    return this.cache(lower, [rule.replacement]);
+                }
+            }
+        }
+
+        // 2. Латиница → кириллица.
+        const fixed = tryFixLatinMix(normalized);
+        if (fixed && this.dictionaryHas(fixed)) {
+            return this.cache(lower, [fixed]);
+        }
+
+        // 3. Движок Hunspell.
+        if (!this.dictionary) return this.cache(lower, []);
+        let suggestions = this.cleanSuggestions(
+            normalized,
+            this.dictionary.suggest(normalized, MAX_SUGGESTIONS * 2),
+        );
+
+        // 4. Морфология: привести подсказки к грамматической форме исходного слова.
+        if (this.morphology && suggestions.length) {
+            suggestions = this.cleanSuggestions(
+                normalized,
+                reshapeSuggestions(this.morphology, normalized, suggestions),
+            );
+        }
+
+        return this.cache(lower, suggestions);
+    }
+
+    /**
+     * Чистит подсказки движка: убирает «внутренние» заглавные (артефакт
+     * кейсинга) и дубликаты без учёта регистра. Для строчного исходного слова
+     * все подсказки приводятся к нижнему регистру.
+     */
+    private cleanSuggestions(original: string, suggestions: string[]): string[] {
+        const isLower = original === original.toLowerCase();
+        const seen = new Set<string>();
+        const out: string[] = [];
+        for (const suggestion of suggestions) {
+            const value = isLower ? suggestion.toLowerCase() : suggestion;
+            const key = value.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push(value);
+            if (out.length >= MAX_SUGGESTIONS) break;
+        }
+        return out;
+    }
+
+    /** Сбрасывает кэш подсказок (после изменения словарей/автозамен). */
+    public clearSuggestionsCache(): void {
+        this.suggestionsCache.clear();
+    }
+
+    /**
+     * Быстрая проверка текста без генерации подсказок (для live-режима).
+     *
+     * Пока словарь не загружен, возвращает пустой список.
+     */
+    public checkTextFast(text: string): SpellError[] {
+        if (!this.isDictionaryReady()) return [];
+        const errors: SpellError[] = [];
+        this.forEachUnknownWord(text, (display, from, to) => {
+            errors.push({ word: display, from, to, suggestions: [] });
+        });
+        return errors;
+    }
+
+    /** Полная проверка текста с генерацией подсказок. */
+    public checkText(text: string): SpellError[] {
+        if (!this.isDictionaryReady()) return [];
+        const errors: SpellError[] = [];
+        this.forEachUnknownWord(text, (display, from, to) => {
+            errors.push({ word: display, from, to, suggestions: this.getSuggestions(display) });
+        });
+        return errors;
+    }
+
+    /**
+     * Возвращает 100%-уверенные исправления (латиница и автозамены).
+     *
+     * Позиции указывают на **сырую** строку (включая U+00AD).
+     */
+    public getAutoFixes(text: string): { from: number; to: number; replacement: string }[] {
+        if (!this.isDictionaryReady()) return [];
+        const fixes: { from: number; to: number; replacement: string }[] = [];
+        const toRule = new Map(this.autoReplacements.map((r) => [r.pattern.toLowerCase(), r.replacement]));
+
+        iterateWords(text, (raw, from, to) => {
+            const display = normalizeForLookup(raw);
+            if (!display || !this.hasCyrillic(display)) return;
+
+            const fixed = tryFixLatinMix(display);
+            if (fixed) {
+                if (this.dictionaryHas(fixed)) fixes.push({ from, to, replacement: fixed });
+                return;
+            }
+
+            if (this.useAutoReplacements) {
+                const replacement = toRule.get(display.toLowerCase());
+                if (replacement !== undefined) fixes.push({ from, to, replacement });
+            }
+        });
+        return fixes;
+    }
+
+    /** Обходит слова текста и вызывает `cb` для тех, что считаются ошибками. */
+    private forEachUnknownWord(
+        text: string,
+        cb: (word: string, from: number, to: number) => void,
+    ): void {
+        iterateWords(text, (raw, from, to) => {
+            const display = normalizeForLookup(raw);
+            if (!display) return;
+            if (!this.hasCyrillic(display)) return;
+            if (isNumeric(display)) return;
+            if (!this.isWordValid(display)) cb(display, from, to);
+        });
+    }
+
+    /** Помещает значение в LRU-кэш подсказок с ограничением размера. */
+    private cache(key: string, value: string[]): string[] {
+        if (this.suggestionsCache.size >= MAX_CACHE_SIZE) {
+            const first = this.suggestionsCache.keys().next().value;
+            if (first !== undefined) this.suggestionsCache.delete(first);
+        }
+        this.suggestionsCache.set(key, value);
+        return value;
+    }
+}

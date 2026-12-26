@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags:
+      # Только числовой формат (например, 2.0.0), без префикса 'v':
+      # тег обязан совпадать с version в manifest.json, иначе Obsidian
+      # не сопоставит релиз с плагином.
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+  # Нужно для artifact attestations (провенанс сборки).
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify manifest version matches the tag
+        run: |
+          MANIFEST_VERSION=$(node -p "require('./manifest.json').version")
+          if [ "$MANIFEST_VERSION" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::manifest.json version ($MANIFEST_VERSION) != tag (${GITHUB_REF_NAME})"
+            exit 1
+          fi
+          echo "manifest version OK: $MANIFEST_VERSION"
+
+      - name: Lint (oxlint)
+        run: pnpm run lint
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Generate release notes
+        run: pnpm run release:notes ${{ github.ref_name }}
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            release/vl-spell-v.${{ github.ref_name }}/vl-spell/main.js
+            release/vl-spell-v.${{ github.ref_name }}/vl-spell/manifest.json
+            release/vl-spell-v.${{ github.ref_name }}/vl-spell/styles.css
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body_path: release/notes.md
+          # Только поддерживаемые Obsidian файлы.
+          fail_on_unmatched_files: true
+          files: |
+            release/vl-spell-v.${{ github.ref_name }}/vl-spell/main.js
+            release/vl-spell-v.${{ github.ref_name }}/vl-spell/manifest.json
+            release/vl-spell-v.${{ github.ref_name }}/vl-spell/styles.css

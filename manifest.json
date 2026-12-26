@@ -1,0 +1,10 @@
+{
+  "id": "vl-spell",
+  "name": "VL Spell",
+  "version": "2.0.0",
+  "minAppVersion": "1.13.0",
+  "description": "Офлайн-проверка орфографии и грамматики русского языка (Hunspell + морфология).",
+  "author": "Yuri Rodionov",
+  "authorUrl": "",
+  "isDesktopOnly": false
+}

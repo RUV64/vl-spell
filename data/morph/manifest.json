@@ -1,0 +1,32 @@
+{
+  "package": "mawo-pymorphy3",
+  "version": "1.0.4",
+  "source": "PyPI wheel",
+  "license": "MIT (код) / OpenCorpora CC BY-SA 3.0 (словари)",
+  "files": {
+    "words.dawg": {
+      "size": 7372808,
+      "sha256": "06a2fc213f0c3fe8526c25d4d5f701eaf590d659f7c95b879b24f56ac7cc8f32"
+    },
+    "paradigms.array": {
+      "size": 860236,
+      "sha256": "f821b8f0fa5a4d94590c1ad807fbbacc13e1e5339d541710a83b2493b3e6e3fc"
+    },
+    "suffixes.json": {
+      "size": 325327,
+      "sha256": "59ecb27f51a691f1d49e02ea312037fd786f929bdc1ee8dbae540cb46001d010"
+    },
+    "gramtab-opencorpora-int.json": {
+      "size": 223337,
+      "sha256": "72e8d908b5020595937d59949c864b8cede9091e90cc65c3507896096c046417"
+    },
+    "grammemes.json": {
+      "size": 9911,
+      "sha256": "0c2dae69cf15c3cdd9b92c7bce2273b2f1ca0f806228a01de0fe3f24145337fb"
+    },
+    "meta.json": {
+      "size": 1058,
+      "sha256": "2e52db621d59cf25c1753a40628a2050d1959b582ff3bef7fab8e2cde39d2d39"
+    }
+  }
+}

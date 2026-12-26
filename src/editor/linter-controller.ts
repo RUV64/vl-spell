@@ -1,0 +1,135 @@
+/**
+ * Управление CodeMirror-линтером для live-проверки орфографии.
+ *
+ * .. module:: editor.linter_controller
+ *    :synopsis: Регистрация и принудительный перезапуск линтера CodeMirror.
+ *
+ * Ключевой момент: ``needsRefresh`` в ``@codemirror/lint`` позволяет
+ * перезапускать линтер по не-документным транзакциям. Отправляется
+ * :data:`dictionaryVersionEffect` — ``needsRefresh`` обнаруживает его
+ * в ``update.transactions`` и возвращает ``true``. Вызов ``forceLinting(cm)``
+ * запускает пересчёт немедленно, не дожидаясь idle-таймаута.
+ *
+ * Регистрация расширения выполняется **один раз** в ``onload()``.
+ * Дальнейшие обновления — через :meth:`LinterController.updateLiveCheck`.
+ */
+
+import { Plugin } from "obsidian";
+import { linter, forceLinting } from "@codemirror/lint";
+import type { Action, Diagnostic, LintSource } from "@codemirror/lint";
+import { StateEffect } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { SpellcheckerCore } from "../core/spellchecker-core";
+import { collectLintItems } from "./lint-items";
+import { t } from "../i18n";
+
+/**
+ * Эффект состояния «словарь/настройки изменились».
+ *
+ * Несёт номер версии, чтобы каждая транзакция была уникальной.
+ *
+ * :type: StateEffectType<number>
+ */
+export const dictionaryVersionEffect = StateEffect.define<number>();
+
+/**
+ * Контроллер регистрации и обновления линтера CodeMirror.
+ */
+export class LinterController {
+    /** Текущая версия словаря/настроек (монотонно возрастает). */
+    private version = 0;
+
+    /**
+     * :param plugin: Экземпляр плагина Obsidian.
+     * :type plugin: Plugin
+     * :param getSpellchecker: Геттер активного ядра (ядро может пересоздаваться).
+     * :type getSpellchecker: () => SpellcheckerCore
+     * :param getLiveCheck: Геттер флага live-режима.
+     * :type getLiveCheck: () => boolean
+     */
+    constructor(
+        private plugin: Plugin,
+        /** Геттер ядра — ядро пересоздаётся при изменении настроек. */
+        private getSpellchecker: () => SpellcheckerCore,
+        /** Геттер флага liveCheck — читается на каждом проходе. */
+        private getLiveCheck: () => boolean,
+        /** Геттер грамматических диагностик (warning) — может отсутствовать. */
+        private getGrammar: (text: string) => Array<{ from: number; to: number; message: string; replacement?: string }> = () => [],
+    ) {}
+
+    /**
+     * Регистрирует линтер как расширение редактора.
+     *
+     * Вызывать **ровно один раз** из ``onload()``. Повторная регистрация
+     * приводит к дублированию диагностик.
+     *
+     * :returns: ``undefined``.
+     * :rtype: void
+     */
+    public register(): void {
+        const source: LintSource = (view) => this.lint(view);
+        this.plugin.registerEditorExtension(
+            linter(source, {
+                needsRefresh: (update) =>
+                    update.transactions.some(tr =>
+                        tr.effects.some(e => e.is(dictionaryVersionEffect))
+                    ),
+            })
+        );
+    }
+
+    /**
+     * Пересчитывает диагностики во всех открытых редакторах.
+     *
+     * Вызывается после изменения словарей, автозамен, настроек или
+     * применения типографических преобразований.
+     *
+     * :returns: ``undefined``.
+     * :rtype: void
+     */
+    public updateLiveCheck(): void {
+        this.version++;
+        const v = this.version;
+        this.plugin.app.workspace.iterateAllLeaves((leaf) => {
+            const cm = (leaf.view as unknown as { editor?: { cm?: EditorView } })
+                ?.editor?.cm;
+            if (!cm) return;
+            cm.dispatch({ effects: dictionaryVersionEffect.of(v) });
+            forceLinting(cm);
+        });
+    }
+
+    /**
+     * Формирует диагностики CodeMirror для текущего документа.
+     *
+     * :param view: Экземпляр :class:`EditorView` CodeMirror.
+     * :type view: EditorView
+     * :returns: Массив диагностик (ошибок) или пустой массив при выключенном live-режиме.
+     * :rtype: Diagnostic[]
+     */
+    private lint(view: EditorView): Diagnostic[] {
+        if (!this.getLiveCheck()) return [];
+        const text = view.state.doc.toString();
+
+        const items = collectLintItems(this.getSpellchecker().checkTextFast(text), this.getGrammar(text));
+
+        return items.map((item) => {
+            const diagnostic: Diagnostic = {
+                from: item.from,
+                to: item.to,
+                severity: item.severity,
+                message: item.message,
+            };
+            if (item.replacement !== undefined) {
+                const insert = item.replacement;
+                diagnostic.actions = [{
+                    name: t('grammar.apply'),
+                    apply: (v: EditorView, from: number, to: number) => {
+                        v.dispatch({ changes: { from, to, insert } });
+                    },
+                } satisfies Action];
+            }
+            return diagnostic;
+        });
+    }
+}

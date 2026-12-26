@@ -1,0 +1,14 @@
+node_modules/
+release/
+.tmp/
+coverage/
+
+# Словарь Hunspell (ru_RU.aff/ru_RU.dic) — не в git: грузится fetch:dictionary.
+data/*.aff
+data/*.dic
+data/*.bin
+data/*.gz
+
+# Морфология: бинарные данные не в git (morph:fetch); manifest/sample/README — да.
+data/morph/*.dawg
+data/morph/*.array

@@ -1,0 +1,39 @@
+/**
+ * Стили плагина проверки орфографии.
+ *
+ * .. module:: styles
+ *    :synopsis: Стили для подсказок линтера и модального окна проверки.
+ */
+
+/* Скрываем пустые всплывающие подсказки от linter. */
+.cm-tooltip-lint:has(.cm-diagnostic:empty) { display: none !important; }
+.cm-diagnostic:empty { display: none !important; padding: 0 !important; margin: 0 !important; }
+
+/* Стили модального окна проверки орфографии. */
+.spellcheck-modal-container { display: flex; flex-direction: column; gap: 16px; }
+.spellcheck-item {
+    padding: 16px;
+    background-color: var(--background-secondary);
+    border-radius: 8px;
+    border: 1px solid var(--background-modifier-border);
+}
+.spellcheck-word {
+    font-size: 1.2em;
+    font-weight: bold;
+    color: var(--text-error);
+    margin-bottom: 12px;
+    margin-top: 0;
+}
+.spellcheck-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.spellcheck-actions button { cursor: pointer; }
+.spellcheck-autoreplacements-setting { display: block; }
+.spellcheck-autoreplacements-setting .setting-item-control { width: 100%; }
+
+/* Настройки VL Spell: текстовые поля. */
+.vl-spell-textarea {
+    width: 100%;
+}
+
+.vl-spell-textarea-mono {
+    font-family: var(--font-monospace);
+}
