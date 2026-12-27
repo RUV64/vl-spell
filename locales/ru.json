@@ -102,5 +102,14 @@
   "pos.particle": "частица",
   "pos.interjection": "междометие",
   "pos.unknown": "неизвестно",
-  "settings.dictionaries.info": "Словарь, исключения и автозамены хранятся в {file}. Основной словарь вшит в плагин: {status}."
+  "settings.dictionaries.info": "Словарь, исключения и автозамены хранятся в {file}. Основной словарь вшит в плагин: {status}.",
+  "settings.morphology.name": "Морфология (словоформы и грамматика)",
+  "settings.morphology.missing": "Не загружена. Скачать архив (~4.7 МБ) из релиза GitHub и установить в data/morph.",
+  "settings.morphology.loaded": "Загружена.",
+  "settings.morphology.install": "Скачать и установить",
+  "settings.morphology.reinstall": "Переустановить",
+  "settings.morphology.downloading": "Загрузка…",
+  "notices.morphDownloading": "Скачиваю морфологию из релиза…",
+  "notices.morphInstalled": "Морфология установлена: доступны словоформы и грамматика.",
+  "notices.morphFailed": "Не удалось установить морфологию (нет сети или архива в релизе)."
 }

@@ -3,6 +3,22 @@
 Все значимые изменения плагина «VL Spell» (`vl-spell`). Формат — по мотивам
 [Keep a Changelog](https://keepachangelog.com/ru/1.0.0/).
 
+## [2.2.0] — 2026-12-27
+
+### Added
+- **Установка морфологии из релиза.** В настройках — пункт «Морфология» с кнопкой
+  «Скачать и установить»: плагин скачивает архив `morph.zip` из релиза GitHub
+  (`requestUrl`) и распаковывает его в `data/morph` (fflate) — без ручных действий.
+  Архив загружается **по запросу**, не входит в `main.js`.
+- Скрипт `pnpm run morph:pack` — упаковка `data/morph` в `release/morph.zip`
+  (~4.6 МБ, level 9).
+
+### Changed
+- Релизный workflow собирает `morph.zip` и прикладывает его к релизу GitHub
+  **отдельным ассетом** (рядом с `main.js`/`manifest.json`/`styles.css`).
+- При локальной сборке `pnpm run deploy` морфология ставится сразу (копируется
+  из `data/morph` в vault).
+
 ## [2.1.1] — 2026-12-27
 
 ### Fixed

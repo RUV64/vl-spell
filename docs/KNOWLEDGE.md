@@ -14,7 +14,7 @@
 - **Репозиторий:** `~/Документы/vl-spell` (перенесён из монорепо
   `obsidian-plugins/ruspellob`; см. §9).
 - **id / имя:** `vl-spell` / «VL Spell»
-- **Версия:** `manifest.json` (**2.1.1**); minAppVersion **1.13.0**
+- **Версия:** `manifest.json` (**2.2.0**); minAppVersion **1.13.0**
 - **Тесты:** 66 (ядро без Obsidian)
 
 ## 2. Команды
@@ -33,6 +33,7 @@ pnpm run fetch:dictionary   # скачать ru_RU.aff/.dic → data/ (для с
 pnpm run embed              # сжать словарь → assets/*.gz (вшивается в main.js)
 pnpm run morph:fetch        # скачать морфологию → data/morph (mawo-pymorphy3)
 pnpm run morph:build        # валидировать морфологию, собрать sample.json (dawg-python)
+pnpm run morph:pack         # упаковать data/morph → release/morph.zip (ассет релиза)
 pnpm run release:notes 2.0.0  # тело релиза из CHANGELOG
 pnpm run deploy         # скопировать в vault (~/Документы/vline)
 ```
@@ -103,7 +104,9 @@ pnpm run deploy         # скопировать в vault (~/Документы/
 - **`data/morph/`** (~8.6 МБ) — `pnpm run morph:fetch` (wheel `mawo-pymorphy3`:
   `words.dawg`, `paradigms.array`, JSON). `morph:build` проверяет данные и
   генерирует `data/morph/sample.json` (эталон для тестов). Бинарники в git не
-  хранятся; **в релиз не входят** (отдельный ассет).
+  хранятся; **в релиз не входят** (отдельный ассет `morph.zip`, ~4.6 МБ).
+  Устанавливается из релиза кнопкой в настройках («Скачать и установить»,
+  `requestUrl` + `fflate`) либо локально через `pnpm run deploy`.
 - Пользовательские данные — единый **`data.json`** в папке плагина (настройки +
   `userDictionary` «основа+характеристики»/«как есть», `ignoredWords`,
   `autoReplacements`). **Новая установка** (нет `data.json`) → словари пустые;
@@ -167,6 +170,7 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
 | 2026‑12‑27 | **Релиз 2.0.2.** Миграция легаси-записей словаря (строки → `{word, lemma, tag}`) при загрузке — только при однозначном окончании; уточнено уведомление («со словоформами добавлено»). |
 | 2026‑12‑27 | **Релиз 2.1.0.** Словарь Hunspell **вшит в `main.js`** (gzip, `pnpm run embed`); пользовательские данные объединены в единый **`data.json`** (создаётся при первом запуске, легаси-файлы мигрируют). Релиз в каталог + GitHub (тег `2.1.0`). |
 | 2026‑12‑27 | **Релиз 2.1.1.** Снятие подчёркивания сразу после добавления слова (перезапуск live-проверки в `addUserWord`); `pnpm run deploy` ставит `data/morph`. Проверка на ≥1000 слов: лексема воспроизводится полностью в 99.2 % (среднее покрытие 99.4 %). |
+| 2026‑12‑27 | **Релиз 2.2.0.** Установка морфологии из релиза по запросу (настройки → `morph.zip` через `requestUrl` + `fflate`); `pnpm run morph:pack` собирает ассет; релизный workflow прикладывает `morph.zip`; локальный `deploy` ставит морфологию сразу. |
 
 ## 10. Лицензии
 

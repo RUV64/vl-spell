@@ -47,6 +47,12 @@ jobs:
       - name: Build
         run: pnpm run build
 
+      - name: Fetch morphology (для архива)
+        run: pnpm run morph:fetch
+
+      - name: Pack morphology archive
+        run: pnpm run morph:pack
+
       - name: Generate release notes
         run: pnpm run release:notes ${{ github.ref_name }}
 
@@ -57,6 +63,7 @@ jobs:
             release/vl-spell-v.${{ github.ref_name }}/vl-spell/main.js
             release/vl-spell-v.${{ github.ref_name }}/vl-spell/manifest.json
             release/vl-spell-v.${{ github.ref_name }}/vl-spell/styles.css
+            release/morph.zip
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3
@@ -64,9 +71,10 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
           body_path: release/notes.md
-          # Только поддерживаемые Obsidian файлы.
+          # Только поддерживаемые Obsidian файлы + архив морфологии (ассет).
           fail_on_unmatched_files: true
           files: |
             release/vl-spell-v.${{ github.ref_name }}/vl-spell/main.js
             release/vl-spell-v.${{ github.ref_name }}/vl-spell/manifest.json
             release/vl-spell-v.${{ github.ref_name }}/vl-spell/styles.css
+            release/morph.zip

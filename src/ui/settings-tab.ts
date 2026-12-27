@@ -193,6 +193,23 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                 },
             },
 
+            // ─── Морфология ─────────────────────────────────────────────
+            {
+                name: t('settings.morphology.name'),
+                desc: this.plugin.morphologyStatusText(),
+                render: (setting) => {
+                    setting.addButton((button) => button
+                        .setButtonText(this.plugin.morphology
+                            ? t('settings.morphology.reinstall')
+                            : t('settings.morphology.install'))
+                        .onClick(() => {
+                            button.setDisabled(true);
+                            button.setButtonText(t('settings.morphology.downloading'));
+                            void this.plugin.installMorphology().finally(() => this.update());
+                        }));
+                },
+            },
+
             // ─── Словари ────────────────────────────────────────────────
             {
                 name: t('settings.dictionaries.heading'),

@@ -102,5 +102,14 @@
   "pos.particle": "particle",
   "pos.interjection": "interjection",
   "pos.unknown": "unknown",
-  "settings.dictionaries.info": "Dictionary, exceptions and auto-replacements are stored in {file}. The main dictionary is embedded in the plugin: {status}."
+  "settings.dictionaries.info": "Dictionary, exceptions and auto-replacements are stored in {file}. The main dictionary is embedded in the plugin: {status}.",
+  "settings.morphology.name": "Morphology (word forms & grammar)",
+  "settings.morphology.missing": "Not installed. Download the archive (~4.7 MB) from the GitHub release and install into data/morph.",
+  "settings.morphology.loaded": "Installed.",
+  "settings.morphology.install": "Download & install",
+  "settings.morphology.reinstall": "Reinstall",
+  "settings.morphology.downloading": "Downloading…",
+  "notices.morphDownloading": "Downloading morphology from the release…",
+  "notices.morphInstalled": "Morphology installed: word forms and grammar are available.",
+  "notices.morphFailed": "Failed to install morphology (no network or no archive in the release)."
 }

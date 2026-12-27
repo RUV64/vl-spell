@@ -13,7 +13,7 @@
  * коллекции (словарь, исключения, автозамены) и настройки хранятся в одном
  * `data.json` в папке плагина (создаётся при первом запуске).
  */
-import { MarkdownView, Plugin, Editor, Menu } from 'obsidian';
+import { MarkdownView, Plugin, Editor, Menu, Notice } from 'obsidian';
 import { SpellcheckerCore } from './core/spellchecker-core';
 import {
     SpellcheckerSettings,
@@ -36,6 +36,7 @@ import { addWordToDictionary } from './commands/add-word-to-dictionary';
 import { checkGrammarCommand } from './commands/check-grammar';
 import { resolveLocale, setLocale, t } from './i18n';
 import { loadMorphology } from './storage/morph-loader';
+import { downloadAndInstallMorphology } from './storage/morph-installer';
 import { checkGrammar, type MorphAnalyzer, type GrammarIssue } from './core/morphology';
 import {
     publishToVlTools,
@@ -47,6 +48,9 @@ import {
 
 /** Состояние основного словаря (для UI). */
 type DictionaryState = 'none' | 'loading' | 'ready' | 'error';
+
+/** Репозиторий GitHub, из релиза которого скачивается архив морфологии. */
+const MORPH_REPO = 'RUV64/vl-spell';
 
 /** Имена легаси-файлов коллекций (до объединения в `data.json`). */
 const LEGACY_FILES = {
@@ -199,6 +203,43 @@ export default class SpellcheckerPlugin extends Plugin {
     /** Меняет текущую локаль по настройке (после смены языка в настройках). */
     refreshLocale(): void {
         setLocale(resolveLocale(this.settings.language));
+    }
+
+    /** Текст статуса морфологии для интерфейса (локализованный). */
+    morphologyStatusText(): string {
+        return this.morphology
+            ? t('settings.morphology.loaded')
+            : t('settings.morphology.missing');
+    }
+
+    /** URL архива морфологии в текущем релизе GitHub. */
+    private morphologyArchiveUrl(): string {
+        return `https://github.com/${MORPH_REPO}/releases/download/${this.manifest.version}/morph.zip`;
+    }
+
+    /**
+     * Скачивает и устанавливает морфологию из релиза, затем подключает её к ядру.
+     *
+     * :returns: Promise без значения.
+     */
+    async installMorphology(): Promise<void> {
+        new Notice(t('notices.morphDownloading'));
+        try {
+            await downloadAndInstallMorphology(
+                this.app,
+                this.morphologyArchiveUrl(),
+                `${this.dataDir}/morph`,
+            );
+            const morph = await loadMorphology(this.app, `${this.dataDir}/morph`);
+            this.morphology = morph;
+            this.spellchecker?.setMorphology(morph);
+            this.migrateUserDictionary();
+            this.updateLiveCheck();
+            new Notice(morph ? t('notices.morphInstalled') : t('notices.morphFailed'));
+        } catch (e) {
+            console.error('[Spellchecker] Не удалось установить морфологию', e);
+            new Notice(t('notices.morphFailed'));
+        }
     }
 
     /** Ожидает завершения текущей загрузки словаря. */
