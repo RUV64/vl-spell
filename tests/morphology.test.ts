@@ -129,6 +129,22 @@ test("грамматика: замена сохраняет регистр сл�
     assert.equal(upper?.replacements[0], "КРАСИВЫЙ");
 });
 
+test("грамматика: омонимия рода/падежа не даёт ложного срабатывания", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    // «валидного написания» — форма род. падежа омонимична м./ср. роду, верна.
+    const issues = checkGrammar(morph, "составного валидного написания");
+    assert.ok(
+        !issues.some((i) => i.kind === "agreement-adj-noun"),
+        JSON.stringify(issues),
+    );
+});
+
+test("грамматика: проблемы без замены не предлагаются", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "составного валидного написания");
+    assert.deepEqual(issues.filter((i) => i.replacements.length === 0), []);
+});
+
 test("грамматика: согласование числительного с существительным", { skip: !hasData }, () => {
     const morph = createMorphAnalyzer(loadData());
     const issues = checkGrammar(morph, "5 книга лежит.");

@@ -70,6 +70,9 @@ export default class SpellcheckerPlugin extends Plugin {
     /** Нужно ли создать/дописать ``data.json`` при первом запуске. */
     private firstRun = false;
 
+    /** Применяли ли авто-включение live-грамматики в этом сеансе. */
+    private liveGrammarDefaultSet = false;
+
     /** Состояние основного словаря. */
     public dictionaryState: DictionaryState = 'none';
 
@@ -225,6 +228,7 @@ export default class SpellcheckerPlugin extends Plugin {
             this.morphology = morph;
             this.spellchecker?.setMorphology(morph);
             this.migrateUserDictionary();
+            this.enableLiveGrammarOnFirstRun();
             this.updateLiveCheck();
             new Notice(morph ? t('notices.morphInstalled') : t('notices.morphFailed'));
         } catch (e) {
@@ -315,8 +319,23 @@ export default class SpellcheckerPlugin extends Plugin {
             this.morphology = morph;
             this.spellchecker?.setMorphology(morph);
             this.migrateUserDictionary();
+            this.enableLiveGrammarOnFirstRun();
             if (morph) this.updateLiveCheck();
         });
+    }
+
+    /**
+     * При первом запуске включает live-грамматику, если морфология доступна.
+     *
+     * Пользовательские настройки существующих установок не трогаются: срабатывает
+     * только когда ``data.json`` ещё не было (новая установка).
+     */
+    private enableLiveGrammarOnFirstRun(): void {
+        if (this.liveGrammarDefaultSet || !this.firstRun || !this.morphology) return;
+        this.liveGrammarDefaultSet = true;
+        if (this.settings.liveGrammar) return;
+        this.settings.liveGrammar = true;
+        void this.saveSettings();
     }
 
     /**
@@ -341,12 +360,16 @@ export default class SpellcheckerPlugin extends Plugin {
     /** Грамматические диагностики для live-линтера (пусто, если выключено). */
     private grammarDiagnostics(text: string): Array<{ from: number; to: number; message: string; replacement?: string }> {
         if (!this.morphology || !this.settings.liveGrammar) return [];
-        return this.grammarIssues(text).map((issue) => ({
-            from: issue.from,
-            to: issue.to,
-            message: t(issue.messageKey, issue.params),
-            replacement: issue.replacements[0],
-        }));
+        // Подчёркиваем только проблемы с готовой заменой: без неё подсказка
+        // недоступна (инлайновые тултипы отключены), и слово «висит» впустую.
+        return this.grammarIssues(text)
+            .filter((issue) => issue.replacements.length > 0)
+            .map((issue) => ({
+                from: issue.from,
+                to: issue.to,
+                message: t(issue.messageKey, issue.params),
+                replacement: issue.replacements[0],
+            }));
     }
 
     /** Создаёт папку ``data`` внутри директории плагина, если её нет. */

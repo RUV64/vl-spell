@@ -136,7 +136,7 @@ export function handleEditorMenu(
 /** Пункты замены для грамматических проблем, пересекающихся с местом клика. */
 function addGrammarReplacements(menu: Menu, editor: Editor, issues: GrammarIssue[]): void {
     for (const issue of issues) {
-        if (issue.replacements.length === 0) continue;
+        // Причина подчёркивания (текст правила) — даже если замены нет.
         menu.addItem(item =>
             item.setTitle(t(issue.messageKey, issue.params)).setDisabled(true)
         );

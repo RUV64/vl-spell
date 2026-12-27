@@ -149,9 +149,13 @@ function checkAdjNoun(morph: MorphAnalyzer, text: string, tokens: Token[]): Gram
 
             const noun = nounParses[0];
             const required = agreeGrammemes(noun);
-            const replacement = adjP
-                .map((a) => morph.inflect(a, required)?.word)
-                .find((w): w is string => Boolean(w) && w !== adjToken.text);
+            const forms = adjP.map((a) => morph.inflect(a, required)?.word);
+
+            // Форма уже совпадает по написанию с ожидаемой (например, род. падеж
+            // м./ср. рода у прилагательных омонимичен) — согласование есть.
+            if (forms.includes(adjToken.text)) continue;
+
+            const replacement = forms.find((w): w is string => Boolean(w) && w !== adjToken.text);
             const cased = replacement ? matchCase(adjToken.text, replacement) : undefined;
 
             issues.push({
