@@ -3,6 +3,21 @@
 Все значимые изменения плагина «VL Spell» (`vl-spell`). Формат — по мотивам
 [Keep a Changelog](https://keepachangelog.com/ru/1.0.0/).
 
+## [2.2.1] — 2026-12-27
+
+### Changed
+- **Локальная сборка кладёт морфологию в релизную папку** —
+  `release/vl-spell-v.<version>/vl-spell/data/morph/`. Отдельный `morph.zip`
+  теперь нужен только для GitHub (скачивание по запросу) и при локальной сборке
+  не создаётся. `pnpm run deploy` обновляет `data/morph` в vault из релиза
+  (`data.json` с настройками и словарями сохраняется).
+- Константы вынесены в `constants.ts` (по модулям: `core`, `core/morphology`,
+  `storage`, `i18n`); magic‑строка `'UNKN'` заменена `UNKNOWN_POS`.
+
+### Fixed
+- Детерминированный gzip словаря (`mtime: 0`) — сборка больше не «грязнит»
+  `assets/*.gz`.
+
 ## [2.2.0] — 2026-12-27
 
 ### Added

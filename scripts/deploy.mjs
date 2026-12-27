@@ -3,9 +3,10 @@
  * Деплой собранного плагина VL Spell в vault Obsidian.
  *
  * Берёт release/vl-spell-v.<version>/vl-spell/ (main.js, manifest.json,
- * styles.css, LICENSE) и копирует в <vault>/.obsidian/plugins/vl-spell/.
- * Словарь Hunspell вшит в main.js; в vault сохраняются data.json (настройки и
- * пользовательские словари) и папка data/ (морфология).
+ * styles.css, LICENSE, data/morph) и копирует в
+ * <vault>/.obsidian/plugins/vl-spell/. Словарь Hunspell вшит в main.js;
+ * в vault сохраняется data.json (настройки и пользовательские словари).
+ * Морфология (data/morph) обновляется из релиза.
  *
  * Путь к vault:
  *   1. Переменная окружения OBSIDIAN_VAULT (если задана).
@@ -38,22 +39,14 @@ if (!existsSync(join(VAULT_PATH, '.obsidian'))) {
 mkdirSync(DEST, { recursive: true });
 
 for (const name of readdirSync(SRC)) {
-	// data/ не удаляем — сохраняем словари пользователя.
+	// data/ (морфология) — обновляем из релиза; data.json в корне плагина сохраняется.
 	if (name === 'data') {
-		cpSync(join(SRC, name), join(DEST, name), { recursive: true, force: false });
-		console.log('[deploy] data/ (сохранён)');
+		cpSync(join(SRC, name), join(DEST, name), { recursive: true, force: true });
+		console.log('[deploy] data/ (морфология обновлена)');
 		continue;
 	}
 	copyFileSync(join(SRC, name), join(DEST, name));
 	console.log(`[deploy] ${name} → ${join(DEST, name)}`);
-}
-
-// Морфология — отдельный ассет (data/morph); кладём в vault, если он есть локально.
-const morphSrc = join(root, 'data', 'morph');
-if (existsSync(join(morphSrc, 'words.dawg'))) {
-	mkdirSync(join(DEST, 'data'), { recursive: true });
-	cpSync(morphSrc, join(DEST, 'data', 'morph'), { recursive: true, force: true });
-	console.log('[deploy] data/morph (морфология)');
 }
 
 console.log('');

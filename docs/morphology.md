@@ -130,11 +130,12 @@ scripts/
 - Бинарные данные `data/morph/` — не в git и **не входят** в релиз плагина
   (отдельный ассет); метаданные (`manifest.json`, `sample.json`, `README.md`,
   `LICENSE`) — в git. См. `data/morph/README.md`.
-- **Упаковка и установка:** `pnpm run morph:pack` → `release/morph.zip` (~4.6 МБ,
-  zip через `fflate`), прикладывается к релизу GitHub отдельным ассетом. Плагин
-  ставит морфологию **по запросу** из настроек («Морфология» → скачивание
-  `requestUrl` + распаковка `fflate` в `data/morph`) либо локально через
-  `pnpm run deploy`.
+- **Упаковка и установка:** в **локальной** релизной папке морфология лежит
+  сразу — `release/vl-spell-v.<version>/vl-spell/data/morph/`. Для **GitHub**
+  `pnpm run morph:pack` собирает `release/morph.zip` (~4.6 МБ, zip через
+  `fflate`), который прикладывается к релизу отдельным ассетом. Плагин ставит
+  морфологию **по запросу** из настроек («Морфология» → скачивание `requestUrl`
+  + распаковка `fflate` в `data/morph`) либо локально через `pnpm run deploy`.
 
 ## 10. Слой A — реализовано (код)
 

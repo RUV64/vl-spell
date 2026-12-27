@@ -102,6 +102,14 @@ const context = await esbuild.context({
 				copyFile("styles.css");
 				copyFile("LICENSE");
 
+				// Морфология — в папке релиза (data/morph); словарь Hunspell вшит в main.js.
+				// Отдельный morph.zip нужен только для GitHub (скачивание по запросу).
+				if (existsSync(join("data", "morph", "words.dawg"))) {
+					mkdirSync(join(pluginDir, "data"), { recursive: true });
+					cpSync(join("data", "morph"), join(pluginDir, "data", "morph"), { recursive: true });
+					console.log("[copy-static-assets] data/morph (морфология)");
+				}
+
 				console.log(`[copy-static-assets] → ${pluginDir}`);
 
 				if (prod) createReleaseZip();
