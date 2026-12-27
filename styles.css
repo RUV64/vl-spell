@@ -5,10 +5,6 @@
  *    :synopsis: Стили для подсказок линтера и модального окна проверки.
  */
 
-/* Скрываем пустые всплывающие подсказки от linter. */
-.cm-tooltip-lint:has(.cm-diagnostic:empty) { display: none !important; }
-.cm-diagnostic:empty { display: none !important; padding: 0 !important; margin: 0 !important; }
-
 /* Стили модального окна проверки орфографии. */
 .spellcheck-modal-container { display: flex; flex-direction: column; gap: 16px; }
 .spellcheck-item {

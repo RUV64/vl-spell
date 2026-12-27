@@ -82,6 +82,9 @@ export default class SpellcheckerPlugin extends Plugin {
     /** Морфологический анализатор (необязательно). */
     public morphology: MorphAnalyzer | null = null;
 
+    /** Кэш грамматических проблем по тексту (один последний текст). */
+    private grammarCache: { text: string; issues: GrammarIssue[] } | null = null;
+
     /** Контроллер линтера CodeMirror (регистрация и перезапуск). */
     private linterController!: LinterController;
 
@@ -145,17 +148,14 @@ export default class SpellcheckerPlugin extends Plugin {
                     spellchecker: this.spellchecker,
                     updateLiveCheck: () => this.updateLiveCheck(),
                     persist: () => this.saveSettings(),
+                    grammarIssues: this.morphology
+                        ? (text: string) => this.grammarIssues(text)
+                        : undefined,
+                    checkGrammar: this.morphology
+                        ? (ed: Editor) => checkGrammarCommand(this, ed)
+                        : undefined,
                 };
                 handleEditorMenu(menu, editor, ctx);
-
-                if (this.morphology) {
-                    menu.addSeparator();
-                    menu.addItem((item) =>
-                        item.setTitle(t('commands.checkGrammar'))
-                            .setIcon('check-check')
-                            .onClick(() => checkGrammarCommand(this, editor)),
-                    );
-                }
             }),
         );
 
@@ -331,8 +331,11 @@ export default class SpellcheckerPlugin extends Plugin {
     /** Грамматические проблемы текста (с учётом словаря исключений и правил). */
     grammarIssues(text: string): GrammarIssue[] {
         if (!this.morphology) return [];
+        if (this.grammarCache && this.grammarCache.text === text) return this.grammarCache.issues;
         const ignored = new Set(this.settings.grammarIgnored.map((s) => s.toLowerCase()));
-        return checkGrammar(this.morphology, text, ignored, this.settings.grammarRules);
+        const issues = checkGrammar(this.morphology, text, ignored, this.settings.grammarRules);
+        this.grammarCache = { text, issues };
+        return issues;
     }
 
     /** Грамматические диагностики для live-линтера (пусто, если выключено). */
@@ -511,6 +514,8 @@ export default class SpellcheckerPlugin extends Plugin {
 
     /** Сохраняет настройки и пользовательские коллекции в `data.json`. */
     async saveSettings(): Promise<void> {
+        // Правила/исключения грамматики могли измениться — сбрасываем кэш.
+        this.grammarCache = null;
         if (this.spellchecker) {
             this.collections = {
                 userDictionary: [...this.spellchecker.getUserEntries()],

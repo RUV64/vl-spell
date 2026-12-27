@@ -10,6 +10,10 @@
  * * «Пропустить «X»» — временно (до перезагрузки);
  * * «Пропустить всё «X»» — постоянно (в ``data.json``);
  * * «Добавить «X» в словарь» — в ``data.json`` (основа+характеристики).
+ *
+ * Грамматические замены показываются здесь же — ниже «Проверить грамматику»,
+ * чтобы не перекрываться встроенным меню Obsidian (инлайновые подсказки линтера
+ * для этого отключены).
  */
 
 import { App, Editor, Menu } from "obsidian";
@@ -17,6 +21,7 @@ import { SpellcheckerCore } from "../core/spellchecker-core";
 import { normalizeForLookup } from "../core/tokenizer";
 import { getWordAtCursor } from "./word-at-cursor";
 import { addUserWord } from "../commands/add-word-to-dictionary";
+import type { GrammarIssue } from "../core/morphology";
 import { t } from "../i18n";
 
 /**
@@ -40,13 +45,18 @@ export interface ContextMenuContext {
     updateLiveCheck: () => void;
     /** Сохранить `data.json` после изменения словарей. */
     persist: () => Promise<void>;
+    /** Грамматические проблемы текста (если морфология загружена). */
+    grammarIssues?: (text: string) => GrammarIssue[];
+    /** Запуск команды «Проверить грамматику» (если морфология загружена). */
+    checkGrammar?: (editor: Editor) => void;
 }
 
 /**
  * Дополняет контекстное меню действиями для ошибочного слова под курсором.
  *
- * Если под курсором нет слова, слово не содержит кириллицу или считается
- * корректным — меню не изменяется.
+ * Пункты замены орфографии добавляются, если слово под курсором ошибочно;
+ * грамматические замены — если в месте клика есть грамматическая проблема.
+ * Если ни того, ни другого нет (и нет команды проверки) — меню не изменяется.
  *
  * :param menu: Контекстное меню Obsidian.
  * :type menu: Menu
@@ -63,53 +73,95 @@ export function handleEditorMenu(
     ctx: ContextMenuContext
 ): void {
     const word = getWordAtCursor(editor);
-    if (!word) return;
+    const displayWord = word ? normalizeForLookup(word.rawWord) : "";
+    const misspelled = !!displayWord
+        && ctx.spellchecker.hasCyrillic(displayWord)
+        && !ctx.spellchecker.isWordValid(displayWord);
 
-    const { rawWord, from, to } = word;
-    const displayWord = normalizeForLookup(rawWord);
-    if (!displayWord) return;
-    if (!ctx.spellchecker.hasCyrillic(displayWord)) return;
-    if (ctx.spellchecker.isWordValid(displayWord)) return;
+    const issues = ctx.grammarIssues ? grammarIssuesNear(editor, word, ctx.grammarIssues) : [];
+    if (!misspelled && issues.length === 0 && !ctx.checkGrammar) return;
 
-    // 1. Варианты замены.
-    const suggestions = ctx.spellchecker.getSuggestions(displayWord);
-    if (suggestions.length > 0) {
+    // Отделяем блок плагина от верхней части встроенного меню Obsidian.
+    menu.addSeparator();
+
+    let added = false;
+
+    // 1. Орфография: варианты замены, затем «пропустить» / «в словарь».
+    if (misspelled && word) {
+        const suggestions = ctx.spellchecker.getSuggestions(displayWord);
         for (const sugg of suggestions) {
             menu.addItem(item =>
                 item.setTitle(t('menu.replace', { sugg })).onClick(() => {
+                    editor.replaceRange(sugg, editor.offsetToPos(word.from), editor.offsetToPos(word.to));
+                })
+            );
+        }
+        if (suggestions.length > 0) menu.addSeparator();
+
+        menu.addItem(item =>
+            item.setTitle(t('menu.skip', { word: displayWord })).onClick(() => {
+                ctx.spellchecker.sessionIgnored.add(displayWord.toLowerCase());
+                ctx.updateLiveCheck();
+            })
+        );
+
+        menu.addItem(item =>
+            item.setTitle(t('menu.skipAll', { word: displayWord })).onClick(async () => {
+                ctx.spellchecker.ignoredWords.add(displayWord.toLowerCase());
+                await ctx.persist();
+                ctx.updateLiveCheck();
+            })
+        );
+
+        menu.addItem(item =>
+            item.setTitle(t('menu.addToDictionary', { word: displayWord })).onClick(() => {
+                void addUserWord(ctx, displayWord);
+            })
+        );
+        added = true;
+    }
+
+    // 2. Грамматика: команда проверки и замены для проблемы под курсором.
+    if (ctx.checkGrammar) {
+        if (added) menu.addSeparator();
+        menu.addItem(item =>
+            item.setTitle(t('commands.checkGrammar')).setIcon('check-check').onClick(() => {
+                ctx.checkGrammar?.(editor);
+            })
+        );
+        addGrammarReplacements(menu, editor, issues);
+    }
+}
+
+/** Пункты замены для грамматических проблем, пересекающихся с местом клика. */
+function addGrammarReplacements(menu: Menu, editor: Editor, issues: GrammarIssue[]): void {
+    for (const issue of issues) {
+        if (issue.replacements.length === 0) continue;
+        menu.addItem(item =>
+            item.setTitle(t(issue.messageKey, issue.params)).setDisabled(true)
+        );
+        for (const replacement of issue.replacements) {
+            menu.addItem(item =>
+                item.setTitle(t('menu.replace', { sugg: replacement })).onClick(() => {
                     editor.replaceRange(
-                        sugg,
-                        editor.offsetToPos(from),
-                        editor.offsetToPos(to)
+                        replacement,
+                        editor.offsetToPos(issue.from),
+                        editor.offsetToPos(issue.to),
                     );
                 })
             );
         }
-        menu.addSeparator();
     }
-
-    // 2. «Пропустить «X»» — временно (в памяти, до перезагрузки).
-    menu.addItem(item =>
-        item.setTitle(t('menu.skip', { word: displayWord })).onClick(() => {
-            ctx.spellchecker.sessionIgnored.add(displayWord.toLowerCase());
-            ctx.updateLiveCheck();
-        })
-    );
-
-    // 3. «Пропустить всё «X»» — постоянно (в data.json).
-    menu.addItem(item =>
-        item.setTitle(t('menu.skipAll', { word: displayWord })).onClick(async () => {
-            ctx.spellchecker.ignoredWords.add(displayWord.toLowerCase());
-            await ctx.persist();
-            ctx.updateLiveCheck();
-        })
-    );
-
-    // 4. «Добавить «X» в словарь» — в user_dictionary.json (основа+характеристики).
-    menu.addItem(item =>
-        item.setTitle(t('menu.addToDictionary', { word: displayWord })).onClick(() => {
-            void addUserWord(ctx, displayWord);
-        })
-    );
 }
 
+/** Грамматические проблемы, пересекающиеся с местом клика (слово или курсор). */
+function grammarIssuesNear(
+    editor: Editor,
+    word: ReturnType<typeof getWordAtCursor>,
+    getIssues: (text: string) => GrammarIssue[],
+): GrammarIssue[] {
+    const cursor = editor.posToOffset(editor.getCursor());
+    const from = word ? word.from : cursor;
+    const to = word ? word.to : cursor;
+    return getIssues(editor.getValue()).filter((issue) => issue.from <= to && issue.to >= from);
+}

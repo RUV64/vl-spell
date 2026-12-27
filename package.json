@@ -1,6 +1,6 @@
 {
   "name": "obsidian-vl-spell",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Russian spellchecker and grammar checker for Obsidian (offline)",
   "main": "main.js",
   "packageManager": "pnpm@12.30.1",

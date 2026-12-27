@@ -74,6 +74,10 @@ export class LinterController {
                     update.transactions.some(tr =>
                         tr.effects.some(e => e.is(dictionaryVersionEffect))
                     ),
+                // Инлайновые подсказки линтера не нужны: они перекрываются
+                // контекстным меню и дают пустое «окошечко» с цветной полосой.
+                // Орфографию и грамматику исправляем через меню по ПКМ.
+                tooltipFilter: () => [],
             })
         );
     }
