@@ -13,3 +13,6 @@ data/*.gz
 # Морфология: бинарные данные не в git (morph:fetch); manifest/sample/README — да.
 data/morph/*.dawg
 data/morph/*.array
+
+# Локальные 7z-артефакты (не версионируются).
+data/*.7z
