@@ -73,3 +73,43 @@ export const HUNSPELL_WORD_SEPARATOR = '/';
  * :type: string
  */
 export const DEFAULT_TRY_CHARS = 'abcdefghijklmnopqrstuvwxyzáàãâéêíóõôúüç';
+
+/**
+ * Гласные русского языка.
+ *
+ * Используются для «дешёвых» правок-опечаток (путаница безударных гласных
+ * ``а↔о``, ``е↔и↔я``) и взвешенного ранжирования подсказок.
+ *
+ * :type: ReadonlySet<string>
+ */
+export const VOWELS: ReadonlySet<string> = new Set('аеёиоуыэюя');
+
+/**
+ * Мягкий и твёрдый знаки — частый «дешёвый» тип опечатки (лишний/пропущенный).
+ *
+ * :type: ReadonlySet<string>
+ */
+export const SOFT_SIGNS: ReadonlySet<string> = new Set(['ь', 'ъ']);
+
+/**
+ * Стоимости правок для взвешенного расстояния (ранжирование подсказок).
+ *
+ * Путаница безударных гласных и знаков ``ь/ъ`` — самая частая русская опечатка,
+ * поэтому она дешевле замены согласной. Так «собака» для «сабака» обгоняет
+ * согласный «шум» («салака», «табака»).
+ *
+ * :type: { vowel: number; sign: number; consonant: number; indel: number;
+ *         consonantIndel: number }
+ */
+export const EDIT_COST = {
+    /** Замена гласной на гласную. */
+    vowel: 0.9,
+    /** Замена/вставка/удаление ``ь``/``ъ``. */
+    sign: 0.5,
+    /** Замена согласной. */
+    consonant: 2,
+    /** Вставка/удаление гласной. */
+    indel: 1,
+    /** Вставка/удаление согласной. */
+    consonantIndel: 2,
+} as const;

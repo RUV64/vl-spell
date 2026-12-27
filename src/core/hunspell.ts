@@ -8,7 +8,13 @@
  * Модуль не зависит от Obsidian API.
  */
 
-import { DEFAULT_TRY_CHARS, HUNSPELL_WORD_SEPARATOR as WORD_SEPARATOR } from './constants';
+import {
+    DEFAULT_TRY_CHARS,
+    EDIT_COST,
+    HUNSPELL_WORD_SEPARATOR as WORD_SEPARATOR,
+    SOFT_SIGNS,
+    VOWELS,
+} from './constants';
 
 export interface DictionaryFiles {
     aff: string;
@@ -169,6 +175,14 @@ export class HunspellDictionary {
             this.addSuggestionIfValid(candidates, candidate);
         }
 
+        // Если кандидатов мало — добавляем «дешёвые» двухправковые (гласные/знаки):
+        // так находятся слова с двумя опечатками («малако» → «молоко»).
+        if (candidates.size < limit) {
+            for (const candidate of this.buildSecondErrorCandidates(normalized)) {
+                candidates.add(candidate);
+            }
+        }
+
         return Array.from(candidates)
             .sort((left, right) => this.scoreSuggestion(normalized, left) - this.scoreSuggestion(normalized, right))
             .slice(0, limit)
@@ -258,8 +272,68 @@ export class HunspellDictionary {
         }
 
         if (this.has(normalized)) {
-            candidates.add(normalized);
+            candidates.add(this.canonical(normalized));
         }
+    }
+
+    /**
+     * Кандидаты в пределах двух «дешёвых» правок (см. :meth:`cheapEdits`).
+     *
+     * Ловит слова с двумя опечатками-гласными (`«малако» → «молоко»`,
+     * `«кампютер» → «компьютер»`), не порождая согласного «шума» — в отличие
+     * от полного перебора пар символов. Проверка идёт только по корневым словам
+     * (без перебора аффиксов) — это быстро и даёт чистый результат: формы затем
+     * восстанавливает морфология.
+     */
+    private buildSecondErrorCandidates(word: string): Set<string> {
+        const candidates = new Set<string>();
+        for (const once of this.cheapEdits(word)) {
+            for (const twice of this.cheapEdits(once)) {
+                if (twice.length >= 2 && this.hasRootWord(twice)) {
+                    candidates.add(this.canonical(twice));
+                }
+            }
+        }
+        return candidates;
+    }
+
+    /** Одна «дешёвая» правка: замена гласной и вставка/удаление ``ь``/``ъ``. */
+    private cheapEdits(word: string): Set<string> {
+        const chars = Array.from(word);
+        const out = new Set<string>();
+
+        for (let index = 0; index < chars.length; index += 1) {
+            const lower = chars[index].toLowerCase();
+            const before = chars.slice(0, index).join("");
+            const after = chars.slice(index + 1).join("");
+            if (VOWELS.has(lower)) {
+                for (const vowel of VOWELS) {
+                    if (vowel !== lower) out.add(`${before}${vowel}${after}`);
+                }
+            } else if (SOFT_SIGNS.has(lower)) {
+                out.add(`${before}${after}`);
+            }
+        }
+
+        for (let index = 0; index <= chars.length; index += 1) {
+            const before = chars.slice(0, index).join("");
+            const after = chars.slice(index).join("");
+            for (const sign of SOFT_SIGNS) {
+                out.add(`${before}${sign}${after}`);
+            }
+        }
+
+        return out;
+    }
+
+    /** Есть ли слово среди корневых слов словаря (без перебора аффиксов). */
+    private hasRootWord(word: string): boolean {
+        return this.rootWords.has(word) || this.lowerRootWords.has(word.toLowerCase());
+    }
+
+    /** Каноническое написание слова: точное совпадение с словарём или строчное. */
+    private canonical(word: string): string {
+        return this.rootWords.has(word) ? word : word.toLowerCase();
     }
 
     private buildReplacementCandidates(word: string): Set<string> {
@@ -325,12 +399,7 @@ export class HunspellDictionary {
     }
 
     private scoreSuggestion(word: string, candidate: string): number {
-        const lowerWord = word.toLocaleLowerCase();
-        const lowerCandidate = candidate.toLocaleLowerCase();
-        const distance = boundedLevenshteinDistance(lowerWord, lowerCandidate, 4);
-        const lengthPenalty = Math.abs(Array.from(lowerWord).length - Array.from(lowerCandidate).length) * 0.25;
-        const prefixBonus = lowerCandidate.startsWith(lowerWord[0] ?? "") ? -0.2 : 0;
-        return distance + lengthPenalty + prefixBonus;
+        return weightedEditDistance(word, candidate);
     }
 
     private normalizeWord(word: string): string {
@@ -563,11 +632,11 @@ function addStringReplacementCandidates(candidates: Set<string>, word: string, f
 
 
 function applyOriginalCasing(original: string, suggestion: string): string {
-    if (/^[A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ]+$/u.test(original)) {
+    if (/^[A-ZА-ЯЁÁÀÂÃÉÊÍÓÔÕÚÜÇ]+$/u.test(original)) {
         return suggestion.toLocaleUpperCase();
     }
 
-    if (/^[A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ]/u.test(original)) {
+    if (/^[A-ZА-ЯЁÁÀÂÃÉÊÍÓÔÕÚÜÇ]/u.test(original)) {
         const chars = Array.from(suggestion);
         return `${chars[0]?.toLocaleUpperCase() ?? ""}${chars.slice(1).join("")}`;
     }
@@ -577,6 +646,56 @@ function applyOriginalCasing(original: string, suggestion: string): string {
 
 function preserveCharCasing(original: string, replacement: string): string {
     return original === original.toLocaleUpperCase() ? replacement.toLocaleUpperCase() : replacement.toLocaleLowerCase();
+}
+
+/**
+ * Взвешенное расстояние редактирования для ранжирования подсказок.
+ *
+ * Путаница безударных гласных (``а↔о``, ``е↔и↔я``) и знаков ``ь/ъ`` дешевле
+ * замены согласных. Поэтому частотная ошибка «собака» для «сабака» обгоняет
+ * редких соседей словаря («салака», «табака»).
+ */
+export function weightedEditDistance(left: string, right: string): number {
+    const a = Array.from(left.toLowerCase());
+    const b = Array.from(right.toLowerCase());
+
+    const indelCost = (char: string): number => {
+        if (SOFT_SIGNS.has(char)) return EDIT_COST.sign;
+        return VOWELS.has(char) ? EDIT_COST.indel : EDIT_COST.consonantIndel;
+    };
+
+    let previous = Array.from({ length: b.length + 1 }, () => 0);
+    previous[0] = 0;
+    for (let j = 1; j <= b.length; j += 1) {
+        previous[j] = previous[j - 1] + indelCost(b[j - 1]);
+    }
+
+    for (let i = 1; i <= a.length; i += 1) {
+        const current = Array.from({ length: b.length + 1 }, () => 0);
+        current[0] = previous[0] + indelCost(a[i - 1]);
+        for (let j = 1; j <= b.length; j += 1) {
+            const x = a[i - 1];
+            const y = b[j - 1];
+            let substitution: number;
+            if (x === y) {
+                substitution = 0;
+            } else if (SOFT_SIGNS.has(x) || SOFT_SIGNS.has(y)) {
+                substitution = EDIT_COST.sign;
+            } else if (VOWELS.has(x) && VOWELS.has(y)) {
+                substitution = EDIT_COST.vowel;
+            } else {
+                substitution = EDIT_COST.consonant;
+            }
+            current[j] = Math.min(
+                previous[j] + indelCost(x),
+                current[j - 1] + indelCost(y),
+                previous[j - 1] + substitution,
+            );
+        }
+        previous = current;
+    }
+
+    return previous[b.length];
 }
 
 export function boundedLevenshteinDistance(left: string, right: string, maxDistance: number): number {

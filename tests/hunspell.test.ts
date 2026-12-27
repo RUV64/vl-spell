@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { HunspellDictionary, boundedLevenshteinDistance } from "../src/core/hunspell";
+import { HunspellDictionary, boundedLevenshteinDistance, weightedEditDistance } from "../src/core/hunspell";
 
 // Синтетический словарь: префикс A (на-), суффикс S (-ы), REP (ф→в), MAP (е/ё), IGNORE (́).
 const AFF = [
@@ -138,4 +138,24 @@ test("hunspell: fromFiles с прогрессом", async () => {
     const d = await HunspellDictionary.fromFiles({ aff: AFF, dic: DIC }, (m) => seen.push(m));
     assert.equal(d.has("дом"), true);
     assert.ok(seen.length > 0);
+});
+
+test("hunspell: две гласные опечатки находит второй проход", () => {
+    const d = HunspellDictionary.fromContent({
+        aff: "SET UTF-8",
+        dic: ["2", "фонтан", "собака"].join("\n"),
+    });
+    assert.ok(d.suggest("фунтун").includes("фонтан"));
+    assert.ok(d.suggest("сыбыка").includes("собака"));
+});
+
+test("hunspell: путаница гласных/знаков дешевле согласных", () => {
+    assert.equal(weightedEditDistance("дом", "дом"), 0);
+    assert.ok(
+        weightedEditDistance("сабака", "собака") < weightedEditDistance("сабака", "салака"),
+        "гласная-опечатка должна быть дешевле согласной",
+    );
+    assert.ok(
+        weightedEditDistance("канфета", "конфета") < weightedEditDistance("канфета", "конфетах"),
+    );
 });

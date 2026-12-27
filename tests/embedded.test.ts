@@ -14,3 +14,15 @@ test("вшитый словарь распаковывается и работа
     assert.equal(dict.has("привет"), true);
     assert.equal(dict.has("абракадабрыкс"), false);
 });
+
+test("вшитый словарь: подсказки для слов с двумя опечатками", () => {
+    const { aff, dic } = embeddedDictionary();
+    const dict = HunspellDictionary.fromContent({ aff, dic });
+
+    assert.ok(dict.suggest("кампютер").includes("компьютер"));
+    assert.ok(dict.suggest("малако").includes("молоко"));
+    assert.ok(dict.suggest("каньфета").includes("конфета"));
+    assert.ok(dict.suggest("магозын").includes("магазин"));
+    assert.ok(dict.suggest("тилифон").includes("телефон"));
+    assert.equal(dict.suggest("сабака")[0], "собака");
+});
