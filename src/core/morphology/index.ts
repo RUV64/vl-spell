@@ -6,6 +6,7 @@
 export { Tag } from './tag';
 export { Dictionary, type ParadigmForm } from './dictionary';
 export { reshapeSuggestions } from './suggest';
+export { matchCase } from './case';
 export {
     checkGrammar,
     type GrammarIssue,

@@ -121,6 +121,14 @@ test("грамматика: согласование прилагательно�
     assert.ok(adj!.replacements.includes("красивый"), JSON.stringify(adj));
 });
 
+test("грамматика: замена сохраняет регистр слова", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const cap = checkGrammar(morph, "Красивая стол стоит.").find((i) => i.kind === "agreement-adj-noun");
+    assert.equal(cap?.replacements[0], "Красивый");
+    const upper = checkGrammar(morph, "КРАСИВАЯ стол стоит.").find((i) => i.kind === "agreement-adj-noun");
+    assert.equal(upper?.replacements[0], "КРАСИВЫЙ");
+});
+
 test("грамматика: согласование числительного с существительным", { skip: !hasData }, () => {
     const morph = createMorphAnalyzer(loadData());
     const issues = checkGrammar(morph, "5 книга лежит.");

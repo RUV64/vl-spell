@@ -21,6 +21,7 @@ import {
     NUMERAL_WORDS,
     UNKNOWN_POS,
 } from './constants';
+import { matchCase } from './case';
 
 /** Вид грамматической проблемы. */
 export type GrammarKind =
@@ -151,15 +152,16 @@ function checkAdjNoun(morph: MorphAnalyzer, text: string, tokens: Token[]): Gram
             const replacement = adjP
                 .map((a) => morph.inflect(a, required)?.word)
                 .find((w): w is string => Boolean(w) && w !== adjToken.text);
+            const cased = replacement ? matchCase(adjToken.text, replacement) : undefined;
 
             issues.push({
                 from: adjToken.from,
                 to: adjToken.to,
                 kind: 'agreement-adj-noun',
                 messageKey: 'grammar.adjNoun',
-                params: { adj: adjToken.text, noun: nounToken.text, expected: replacement ?? '—' },
+                params: { adj: adjToken.text, noun: nounToken.text, expected: cased ?? '—' },
                 word: adjToken.text,
-                replacements: replacement ? [replacement] : [],
+                replacements: cased ? [cased] : [],
             });
         }
     }
@@ -217,15 +219,16 @@ function checkNumeralNoun(morph: MorphAnalyzer, text: string, tokens: Token[]): 
         const replacement = nounParses
             .map((p) => morph.inflect(p, required)?.word)
             .find((w): w is string => Boolean(w) && w !== nounToken.text);
+        const cased = replacement ? matchCase(nounToken.text, replacement) : undefined;
 
         issues.push({
             from: numWord.from,
             to: nounToken.to,
             kind: 'agreement-num-noun',
             messageKey: 'grammar.numNoun',
-            params: { num: numWord.text, noun: nounToken.text, expected: replacement ?? '—' },
+            params: { num: numWord.text, noun: nounToken.text, expected: cased ?? '—' },
             word: `${numWord.text} ${nounToken.text}`,
-            replacements: replacement ? [`${numWord.text} ${replacement}`] : [],
+            replacements: cased ? [`${numWord.text} ${cased}`] : [],
         });
     }
     return issues;
@@ -296,15 +299,16 @@ function checkSubjectPredicate(morph: MorphAnalyzer, tokens: Token[]): GrammarIs
             .map((v) => morph.inflect(v, required)?.word)
             .find((w): w is string => Boolean(w) && w !== token.text);
         if (!replacement) continue;
+        const cased = matchCase(token.text, replacement);
 
         issues.push({
             from: token.from,
             to: token.to,
             kind: 'agreement-subject-predicate',
             messageKey: 'grammar.subjectPredicate',
-            params: { verb: token.text, expected: replacement },
+            params: { verb: token.text, expected: cased },
             word: token.text,
-            replacements: [replacement],
+            replacements: [cased],
         });
     }
     return issues;

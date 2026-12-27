@@ -8,15 +8,7 @@
 
 import { MorphAnalyzer, Parse } from './analyzer';
 import { UNKNOWN_POS } from './constants';
-
-/** Приводит первую букву к регистру `original`. */
-function matchCase(original: string, word: string): string {
-    const first = original.charAt(0);
-    if (first === first.toUpperCase() && first !== first.toLowerCase()) {
-        return word.charAt(0).toUpperCase() + word.slice(1);
-    }
-    return word;
-}
+import { matchCase } from './case';
 
 /**
  * Перестраивает подсказки в грамматической форме исходного слова.
