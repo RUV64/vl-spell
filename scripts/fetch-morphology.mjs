@@ -55,8 +55,10 @@ function sha256(buf) {
 }
 
 async function main() {
-    if (!force && existsSync(join(outDir, 'manifest.json'))) {
-        console.log('[morph] data/morph уже заполнен (manifest.json есть). Используйте --force.');
+    // Sentinel — бинарный словарь (не версионируется). `manifest.json` в git,
+    // поэтому он не годится как признак «данные уже скачаны».
+    if (!force && existsSync(join(outDir, 'words.dawg'))) {
+        console.log('[morph] data/morph уже заполнен (words.dawg есть). Используйте --force.');
         return;
     }
 

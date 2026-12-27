@@ -48,7 +48,7 @@ jobs:
         run: pnpm run build
 
       - name: Fetch morphology (для архива)
-        run: pnpm run morph:fetch
+        run: node scripts/fetch-morphology.mjs --force
 
       - name: Pack morphology archive
         run: pnpm run morph:pack
