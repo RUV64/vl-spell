@@ -14,6 +14,14 @@ import { Dictionary, ParadigmForm } from './dictionary';
 import { Tag } from './tag';
 import { ReplaceMap, WordsDawg } from './dawg';
 import { endingAffinity } from './endings';
+import {
+    MIN_WORD_LENGTH,
+    POS_PRIORITY,
+    PREDICTION_LENGTHS,
+    PREDICTION_SCORE,
+    PROBE_STEMS,
+    UNKNOWN_SCORE,
+} from './constants';
 
 /** Один разбор слова. */
 export interface Parse {
@@ -30,25 +38,6 @@ export interface Parse {
     /** Индекс формы в парадигме (-1 для неизвестных). */
     idx: number;
 }
-
-/** Приоритет частей речи при предсказании (выше — предпочтительнее). */
-const POS_PRIORITY: Record<string, number> = {
-    NOUN: 40, ADJF: 35, VERB: 30, INFN: 25, PRTF: 20, PRTS: 18,
-    ADJS: 16, COMP: 15, GRND: 12, ADVB: 10, NUMR: 8,
-};
-
-const PREDICTION_SCORE = 0.5;
-const UNKNOWN_SCORE = 0.3;
-const MIN_WORD_LENGTH = 4;
-
-/** Окончания для эвристики предсказания (длина, от длинных к коротким). */
-const PREDICTION_LENGTHS = [4, 3, 2];
-
-/** «Стволы»-пробы для поиска известного слова с тем же окончанием. */
-const PROBE_STEMS = [
-    'к', 'м', 'п', 'т', 'л', 'н', 'р', 'с', 'в', 'д', 'б', 'г', 'з', 'ж', 'х',
-    'о', 'а', 'и', 'е', 'ы', 'у', 'я', 'ю', 'э', 'ё',
-];
 
 /** Морфологический анализатор. */
 export class MorphAnalyzer {

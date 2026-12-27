@@ -7,6 +7,7 @@
  */
 
 import { MorphAnalyzer, Parse } from './analyzer';
+import { UNKNOWN_POS } from './constants';
 
 /** Приводит первую букву к регистру `original`. */
 function matchCase(original: string, word: string): string {
@@ -30,7 +31,7 @@ export function reshapeSuggestions(
 ): string[] {
     if (!suggestions.length) return suggestions;
 
-    const originalParses: Parse[] = morph.parse(original).filter((p) => p.tag.pos !== 'UNKN');
+    const originalParses: Parse[] = morph.parse(original).filter((p) => p.tag.pos !== UNKNOWN_POS);
     if (!originalParses.length) return suggestions;
 
     const out: string[] = [];
@@ -45,7 +46,7 @@ export function reshapeSuggestions(
     };
 
     for (const suggestion of suggestions) {
-        const parses = morph.parse(suggestion).filter((p) => p.tag.pos !== 'UNKN');
+        const parses = morph.parse(suggestion).filter((p) => p.tag.pos !== UNKNOWN_POS);
         let reshaped = false;
         for (const sp of parses) {
             for (const op of originalParses) {

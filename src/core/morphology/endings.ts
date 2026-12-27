@@ -1,26 +1,20 @@
 /**
- * Окончания и их связь с частями речи — общая логика предсказания
- * (`analyzer`) и безопасной миграции пользовательского словаря (`user-entry`).
+ * Окончания и их связь с частями речи — логика предсказания (`analyzer`)
+ * и безопасной миграции пользовательского словаря (`user-entry`).
  *
  * «Сильные» окончания однозначно указывают часть речи (`-ое/-ый/-ого…` →
  * прилагательное, `-ешь/-вший…` → глагол) и НЕ включают короткие неоднозначные
  * (`-ы`, `-а`, `-и`, `-у`…), которые могут быть у разных частей речи.
+ *
+ * Сами списки окончаний — в :mod:`core.morphology.constants`.
  */
 
-/** Характерные окончания прилагательных. */
-export const ADJECTIVE_ENDINGS: readonly string[] = [
-    'ый', 'ий', 'ое', 'ее', 'ая', 'яя', 'ые', 'ие',
-    'ого', 'его', 'ому', 'ему', 'ым', 'им', 'ых', 'их', 'ыми', 'ими',
-];
-
-/** Характерные окончания глаголов. */
-export const VERB_ENDINGS: readonly string[] = [
-    'ть', 'ться', 'ти', 'чь', 'ешь', 'ишь', 'ется', 'ится',
-    'вший', 'ющий', 'емый', 'имый', 'нный', 'вши',
-];
-
-const ADJECTIVE_SET = new Set(ADJECTIVE_ENDINGS);
-const VERB_SET = new Set(VERB_ENDINGS);
+import {
+    ADJECTIVE_ENDINGS,
+    ADJECTIVE_ENDINGS_SET,
+    VERB_ENDINGS,
+    VERB_ENDINGS_SET,
+} from './constants';
 
 function isAdjective(pos: string): boolean {
     return pos === 'ADJF' || pos === 'ADJS';
@@ -36,8 +30,8 @@ function endsWithAny(word: string, endings: readonly string[]): boolean {
  * этой части речи, её парадигма получает преимущество при предсказании.
  */
 export function endingAffinity(pos: string, suffix: string): number {
-    if (isAdjective(pos) && ADJECTIVE_SET.has(suffix)) return 25;
-    if ((pos === 'VERB' || pos === 'INFN') && VERB_SET.has(suffix)) return 25;
+    if (isAdjective(pos) && ADJECTIVE_ENDINGS_SET.has(suffix)) return 25;
+    if ((pos === 'VERB' || pos === 'INFN') && VERB_ENDINGS_SET.has(suffix)) return 25;
     return 0;
 }
 

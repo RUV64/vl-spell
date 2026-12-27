@@ -30,9 +30,8 @@ export {
 export {
     endingAffinity,
     hasConfidentEnding,
-    ADJECTIVE_ENDINGS,
-    VERB_ENDINGS,
 } from './endings';
+export * from './constants';
 export {
     RecordDawg,
     WordsDawg,

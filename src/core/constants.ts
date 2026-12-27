@@ -58,3 +58,18 @@ export const MAX_SUGGESTIONS = 5;
  * :type: number
  */
 export const MAX_CACHE_SIZE = 2000;
+
+/**
+ * Разделитель «слово ↔ флаги» в словаре Hunspell (``.dic``).
+ *
+ * :type: string
+ */
+export const HUNSPELL_WORD_SEPARATOR = '/';
+
+/**
+ * Алфавит латиницы по умолчанию для генерации подсказок Hunspell (fallback,
+ * если в ``.aff`` нет директивы ``TRY``).
+ *
+ * :type: string
+ */
+export const DEFAULT_TRY_CHARS = 'abcdefghijklmnopqrstuvwxyzáàãâéêíóõôúüç';

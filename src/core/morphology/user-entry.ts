@@ -18,6 +18,7 @@
 import type { UserDictionaryEntry } from '../../types';
 import { normalizeForLookup } from '../tokenizer';
 import type { MorphAnalyzer } from './analyzer';
+import { UNKNOWN_POS } from './constants';
 
 /** Один вариант разбора слова (кандидат в словарь). */
 export interface UserEntryOption {
@@ -56,7 +57,7 @@ export function resolveUserEntry(
     const options: UserEntryOption[] = [];
     const seen = new Set<string>();
     for (const parse of morph.parse(word)) {
-        if (parse.tag.pos === 'UNKN') continue;
+        if (parse.tag.pos === UNKNOWN_POS) continue;
         const key = `${parse.normalForm}|${parse.tag.pos}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -88,7 +89,7 @@ export function expandUserEntry(morph: MorphAnalyzer, entry: UserDictionaryEntry
     const lemma = normalizeUserWord(entry.lemma);
     forms.add(lemma);
 
-    let parses = morph.parse(lemma).filter((p) => p.tag.pos !== 'UNKN');
+    let parses = morph.parse(lemma).filter((p) => p.tag.pos !== UNKNOWN_POS);
     // Если сохранён тег — предпочитаем разбор той же части речи (устойчивость
     // к возможным расхождениям предсказания).
     if (entry.tag) {

@@ -53,7 +53,8 @@ pnpm run deploy         # скопировать в vault (~/Документы/
 | `core/spellchecker-core.ts` | проверка/подсказки/автофиксы, морфоподсказки, валидация |
 | `core/tokenizer.ts` | нормализация, извлечение слов |
 | `core/latin-cyrillic.ts` | исправление смешения алфавитов |
-| `core/constants.ts` | константы ядра |
+| `core/constants.ts` | константы ядра (регэкспы, лимиты, Hunspell) |
+| `core/morphology/constants.ts` | константы морфологии (предсказание, теги, окончания, DAWG, грамматика) |
 | `core/morphology/dawg.ts` | читатель DAWG (darts) + RecordDawg/WordsDawg |
 | `core/morphology/tag.ts` | тег OpenCorpora |
 | `core/morphology/dictionary.ts` | парадигмы, тег/стем/нормальная форма |

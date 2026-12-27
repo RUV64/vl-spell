@@ -5,28 +5,13 @@
  * граммемы — остальные (пробелы и запятые равнозначны).
  */
 
-/** Части речи. */
-export const PARTS_OF_SPEECH = new Set([
-    'NOUN', 'ADJF', 'ADJS', 'COMP', 'VERB', 'INFN', 'PRTF', 'PRTS', 'GRND',
-    'NUMR', 'ADVB', 'NPRO', 'PRED', 'PREP', 'CONJ', 'PRCL', 'INTJ',
-]);
-
-/** Граммемы, делающие тег «непродуктивным» (для предсказания). */
-const NON_PRODUCTIVE_GRAMMEMES = new Set([
-    'NUMR', 'NPRO', 'PRED', 'PREP', 'CONJ', 'PRCL', 'INTJ', 'Apro',
-]);
-
-/** Редкие падежи → обычные. */
-const RARE_CASES: Readonly<Record<string, string>> = {
-    gen1: 'gent', gen2: 'gent', acc1: 'accs', acc2: 'accs',
-    loc1: 'loct', loc2: 'loct', voct: 'nomn',
-};
+import { NON_PRODUCTIVE_GRAMMEMES, RARE_CASES, UNKNOWN_POS } from './constants';
 
 /** Разбирает строку тега на POS и множество граммем. */
 function splitTag(raw: string): { pos: string; grammemes: Set<string> } {
     const parts = raw.replace(' ', ',').split(',');
     const grammemes = new Set(parts);
-    return { pos: parts[0] ?? 'UNKN', grammemes };
+    return { pos: parts[0] ?? UNKNOWN_POS, grammemes };
 }
 
 /** Тег OpenCorpora. */
@@ -46,7 +31,7 @@ export class Tag {
     }
 
     /** Тег «неизвестного» слова. */
-    static readonly UNKNOWN = new Tag('UNKN');
+    static readonly UNKNOWN = new Tag(UNKNOWN_POS);
 
     /** Продуктивен ли тег (пригоден для предсказания по суффиксу). */
     isProductive(): boolean {

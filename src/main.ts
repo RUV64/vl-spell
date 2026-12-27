@@ -22,6 +22,7 @@ import {
     type PersistedCollections,
 } from './types';
 import { loadDictionary, LoadDataResult } from './storage/loader';
+import { LEGACY_FILES, MORPH_ARCHIVE_NAME, MORPH_REPO } from './storage/constants';
 import {
     normalizeUserDictionary,
     normalizeWordList,
@@ -48,16 +49,6 @@ import {
 
 /** Состояние основного словаря (для UI). */
 type DictionaryState = 'none' | 'loading' | 'ready' | 'error';
-
-/** Репозиторий GitHub, из релиза которого скачивается архив морфологии. */
-const MORPH_REPO = 'RUV64/vl-spell';
-
-/** Имена легаси-файлов коллекций (до объединения в `data.json`). */
-const LEGACY_FILES = {
-    userDictionary: 'user_dictionary.json',
-    ignoredWords: 'ignored_words.json',
-    autoReplacements: 'auto_replacements.json',
-} as const;
 
 /** Основной класс плагина Obsidian. */
 export default class SpellcheckerPlugin extends Plugin {
@@ -214,7 +205,7 @@ export default class SpellcheckerPlugin extends Plugin {
 
     /** URL архива морфологии в текущем релизе GitHub. */
     private morphologyArchiveUrl(): string {
-        return `https://github.com/${MORPH_REPO}/releases/download/${this.manifest.version}/morph.zip`;
+        return `https://github.com/${MORPH_REPO}/releases/download/${this.manifest.version}/${MORPH_ARCHIVE_NAME}`;
     }
 
     /**

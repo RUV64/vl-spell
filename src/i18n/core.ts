@@ -8,6 +8,7 @@
 import ruBundled from '../../locales/ru.json';
 import enBundled from '../../locales/en.json';
 import type { LanguageSetting } from '../types';
+import { NAV_LOCALE_PREFIXES, STORED_LOCALE_MAP } from './constants';
 
 export type { LanguageSetting };
 
@@ -28,15 +29,6 @@ const bundled: Record<Locale, Dictionary> = { ru: ruBundled, en: enBundled };
 const messages: Record<Locale, Dictionary> = { ...bundled };
 
 let currentLocale: Locale = 'en';
-
-/** Код языка Obsidian → наша локаль. */
-const STORED_LOCALE_MAP: Record<string, Locale> = { ru: 'ru', en: 'en' };
-
-/** Префиксы `navigator.language`, однозначно определяющие локаль. */
-const NAV_LOCALE_PREFIXES: ReadonlyArray<readonly [string, Locale]> = [
-    ['ru', 'ru'],
-    ['en', 'en'],
-];
 
 /** Устанавливает текущую локаль (с защитой от повреждённых данных). */
 export function setLocale(locale: Locale): void {

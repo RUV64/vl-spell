@@ -8,6 +8,8 @@
  * Модуль не зависит от Obsidian API.
  */
 
+import { DEFAULT_TRY_CHARS, HUNSPELL_WORD_SEPARATOR as WORD_SEPARATOR } from './constants';
+
 export interface DictionaryFiles {
     aff: string;
     dic: string;
@@ -51,8 +53,6 @@ interface ReplacementRule {
     from: string;
     to: string;
 }
-
-const WORD_SEPARATOR = "/";
 
 export class HunspellDictionary {
     private readonly rootWords = new Map<string, string[]>();
@@ -299,7 +299,7 @@ export class HunspellDictionary {
     private buildEditCandidates(word: string): Set<string> {
         const candidates = new Set<string>();
         const chars = Array.from(word);
-        const alphabet = this.affixes.tryChars.length ? this.affixes.tryChars : defaultTryChars();
+        const alphabet = this.affixes.tryChars.length ? this.affixes.tryChars : DEFAULT_TRY_CHARS;
 
         for (let index = 0; index <= chars.length; index += 1) {
             for (const char of alphabet) {
@@ -561,9 +561,6 @@ function addStringReplacementCandidates(candidates: Set<string>, word: string, f
     }
 }
 
-function defaultTryChars(): string[] {
-    return Array.from("abcdefghijklmnopqrstuvwxyzáàãâéêíóõôúüç");
-}
 
 function applyOriginalCasing(original: string, suggestion: string): string {
     if (/^[A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ]+$/u.test(original)) {

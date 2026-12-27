@@ -12,11 +12,15 @@
  * Слова pymorphy2: `WordsDawg(">HH")` и `PredictionSuffixesDAWG(">HHH")`.
  */
 
-const PRECISION_MASK = 0xffffffff;
-const IS_LEAF_BIT = 0x80000000;
-const HAS_LEAF_BIT = 0x100;
-const EXTENSION_BIT = 0x200;
-const PAYLOAD_SEPARATOR = 0x01;
+import {
+    BASE64_LOOKUP,
+    BASE64_PADDING,
+    EXTENSION_BIT,
+    HAS_LEAF_BIT,
+    IS_LEAF_BIT,
+    PAYLOAD_SEPARATOR,
+    PRECISION_MASK,
+} from './constants';
 
 /** Есть ли лист (конец ключа) у unit. */
 function hasLeaf(base: number): boolean {
@@ -338,13 +342,6 @@ export class WordsDawg extends RecordDawg {
     }
 }
 
-const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-const B64_LOOKUP = (() => {
-    const lookup = new Int16Array(256).fill(-1);
-    for (let i = 0; i < B64.length; i++) lookup[B64.charCodeAt(i)] = i;
-    return lookup;
-})();
-
 /** Декодирует base64 (без Buffer — работает в браузере/Electron/Node). */
 export function base64ToBytes(codes: ArrayLike<number>): Uint8Array {
     const out: number[] = [];
@@ -352,8 +349,8 @@ export function base64ToBytes(codes: ArrayLike<number>): Uint8Array {
     let bits = 0;
     for (let i = 0; i < codes.length; i++) {
         const code = codes[i];
-        if (code === 0x3d) break; // '='
-        const v = B64_LOOKUP[code];
+        if (code === BASE64_PADDING) break; // '='
+        const v = BASE64_LOOKUP[code];
         if (v < 0) continue;
         buffer = (buffer << 6) | v;
         bits += 6;

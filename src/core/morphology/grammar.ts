@@ -12,6 +12,15 @@
  */
 
 import type { MorphAnalyzer, Parse } from './analyzer';
+import {
+    CASE_GRAMMEMES,
+    COMMA_CONJUNCTIONS,
+    GENDER_GRAMMEMES,
+    GRAMMAR_TOKEN_RE,
+    MULTIWORD_CONJUNCTIONS,
+    NUMERAL_WORDS,
+    UNKNOWN_POS,
+} from './constants';
 
 /** Вид грамматической проблемы. */
 export type GrammarKind =
@@ -43,35 +52,10 @@ interface Token {
     isSpace: boolean;
 }
 
-const TOKEN_RE = /[A-Za-zА-Яа-яЁё0-9\u00AD-]+|[ \t]+|\S/g;
-
-/** Числительные словами → значение. */
-const NUMERAL_WORDS: Readonly<Record<string, number>> = {
-    ноль: 0, один: 1, одна: 1, одно: 1, одни: 1, два: 2, две: 2, три: 3, четыре: 4,
-    пять: 5, шесть: 6, семь: 7, восемь: 8, девять: 9, десять: 10,
-    одиннадцать: 11, двенадцать: 12, тринадцать: 13, четырнадцать: 14, пятнадцать: 15,
-    шестнадцать: 16, семнадцать: 17, восемнадцать: 18, девятнадцать: 19, двадцать: 20,
-    тридцать: 30, сорок: 40, пятьдесят: 50, шестьдесят: 60, семьдесят: 70,
-    восемьдесят: 80, девяносто: 90, сто: 100, двести: 200, триста: 300, четыреста: 400,
-    пятьсот: 500, шестьсот: 600, семьсот: 700, восемьсот: 800, девятьсот: 900,
-};
-
-/** Сочинительные и подчинительные союзы, перед которыми ожидается запятая. */
-const COMMA_CONJUNCTIONS = new Set([
-    'а', 'но', 'однако', 'зато',
-    'что', 'чтобы', 'если', 'хотя', 'когда', 'пока', 'поскольку', 'поэтому',
-]);
-
-/** Слова-«части» составных союзов: запятая ставится раньше, не перед ними. */
-const MULTIWORD_CONJUNCTIONS = new Set(['потому', 'так', 'то', 'при', 'для', 'из', 'как', 'лишь', 'только']);
-
-const CASES = ['nomn', 'gent', 'datv', 'accs', 'ablt', 'loct'] as const;
-const GENDERS = ['masc', 'femn', 'neut'] as const;
-
 /** Разбивает текст на слова, пробелы и одиночную пунктуацию. */
 function tokenize(text: string): Token[] {
     const tokens: Token[] = [];
-    for (const match of text.matchAll(TOKEN_RE)) {
+    for (const match of text.matchAll(GRAMMAR_TOKEN_RE)) {
         const t = match[0];
         const from = match.index ?? 0;
         tokens.push({
@@ -87,7 +71,7 @@ function tokenize(text: string): Token[] {
 
 /** Все осмысленные разборы слова (или пусто). */
 function parsesOf(morph: MorphAnalyzer, word: string): Parse[] {
-    return morph.parse(word).filter((p) => p.tag.pos !== 'UNKN');
+    return morph.parse(word).filter((p) => p.tag.pos !== UNKNOWN_POS);
 }
 
 /** Есть ли разбор нужной части речи. */
@@ -111,12 +95,12 @@ function agrees(adj: Parse, noun: Parse): boolean {
     if (a.has('plur') || n.has('plur')) {
         if (a.has('plur') !== n.has('plur')) return false;
     } else if (a.has('sing') && n.has('sing')) {
-        const aG = GENDERS.find((g) => a.has(g));
-        const nG = GENDERS.find((g) => n.has(g));
+        const aG = GENDER_GRAMMEMES.find((g) => a.has(g));
+        const nG = GENDER_GRAMMEMES.find((g) => n.has(g));
         if (aG && nG && aG !== nG) return false;
     }
-    const aCase = CASES.find((c) => a.has(c));
-    const nCase = CASES.find((c) => n.has(c));
+    const aCase = CASE_GRAMMEMES.find((c) => a.has(c));
+    const nCase = CASE_GRAMMEMES.find((c) => n.has(c));
     if (aCase && nCase && aCase !== nCase) return false;
     return true;
 }
@@ -125,7 +109,7 @@ function agrees(adj: Parse, noun: Parse): boolean {
 function agreeGrammemes(noun: Parse): Set<string> {
     const g = noun.tag.grammemes;
     const required = new Set<string>();
-    for (const key of ['sing', 'plur', ...GENDERS, ...CASES]) {
+    for (const key of ['sing', 'plur', ...GENDER_GRAMMEMES, ...CASE_GRAMMEMES]) {
         if (g.has(key)) required.add(key);
     }
     return required;
@@ -193,7 +177,7 @@ function numeralValue(token: Token, morph: MorphAnalyzer): number | null {
 
     // Числительное словом: применяем только в немаркированном (им.) контексте.
     const parses = parsesOf(morph, token.text);
-    const ok = parses.some((p) => p.tag.grammemes.has('nomn') || !CASES.some((c) => p.tag.grammemes.has(c)));
+    const ok = parses.some((p) => p.tag.grammemes.has('nomn') || !CASE_GRAMMEMES.some((c) => p.tag.grammemes.has(c)));
     return ok ? value : null;
 }
 
@@ -256,8 +240,8 @@ function predicateAgrees(subject: Parse, verb: Parse): boolean {
     if (s.has('plur')) return v.has('plur');
     if (s.has('sing')) {
         if (!v.has('sing')) return false;
-        const sG = GENDERS.find((g) => s.has(g));
-        const vG = GENDERS.find((g) => v.has(g));
+        const sG = GENDER_GRAMMEMES.find((g) => s.has(g));
+        const vG = GENDER_GRAMMEMES.find((g) => v.has(g));
         return !sG || !vG || sG === vG;
     }
     return true;
@@ -304,7 +288,7 @@ function checkSubjectPredicate(morph: MorphAnalyzer, tokens: Token[]): GrammarIs
         if (s.tag.grammemes.has('plur')) required.add('plur');
         else {
             required.add('sing');
-            const g = GENDERS.find((x) => s.tag.grammemes.has(x));
+            const g = GENDER_GRAMMEMES.find((x) => s.tag.grammemes.has(x));
             if (g) required.add(g);
         }
 

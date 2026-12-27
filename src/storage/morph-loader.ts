@@ -12,16 +12,7 @@ import {
     type MorphAnalyzer,
     type MorphologyData,
 } from '../core/morphology';
-
-/** Имена файлов морфологии в папке `data/morph`. */
-const FILES = {
-    words: 'words.dawg',
-    paradigms: 'paradigms.array',
-    suffixes: 'suffixes.json',
-    gramtab: 'gramtab-opencorpora-int.json',
-    grammemes: 'grammemes.json',
-    meta: 'meta.json',
-};
+import { MORPH_FILES as FILES } from './constants';
 
 async function readBinary(app: App, path: string): Promise<Uint8Array> {
     const adapter = app.vault.adapter as unknown as {
