@@ -106,9 +106,10 @@ pnpm run deploy         # скопировать в vault (~/Документы/
   хранятся; **в релиз не входят** (отдельный ассет).
 - Пользовательские данные — единый **`data.json`** в папке плагина (настройки +
   `userDictionary` «основа+характеристики»/«как есть», `ignoredWords`,
-  `autoReplacements`); создаётся при первом запуске. Легаси-файлы
-  `data/{user_dictionary,ignored_words,auto_replacements}.json` мигрируют в
-  `data.json` при первом запуске.
+  `autoReplacements`). **Новая установка** (нет `data.json`) → словари пустые;
+  **обновление** → сохраняются; при обновлении со старой версии файлы
+  `data/{user_dictionary,ignored_words,auto_replacements}.json` переносятся в
+  `data.json`.
 
 Подробности морфологии — `docs/morphology.md` (в т.ч. §12 — оценка Слоя B).
 

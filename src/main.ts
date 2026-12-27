@@ -418,12 +418,16 @@ export default class SpellcheckerPlugin extends Plugin {
     /**
      * Загружает настройки и пользовательские коллекции из `data.json`.
      *
-     * Если коллекций в `data.json` ещё нет, читает легаси-файлы
-     * (`user_dictionary.json`, `ignored_words.json`, `auto_replacements.json`)
-     * и помечает запуск как первый, чтобы создать/мигрировать `data.json`.
+     * Правила:
+     * * **новая установка** (нет `data.json` и нет старых файлов) — словари пустые;
+     * * **обновление** (`data.json` есть) — коллекции берутся из него;
+     * * **обновление со старой версии** (`data.json` нет, но есть
+     *   `data/{user_dictionary,ignored_words,auto_replacements}.json`) — старые
+     *   словари переносятся в `data.json`.
      */
     async loadSettings(): Promise<void> {
-        const data = (await this.loadData() as Record<string, unknown> | null) ?? {};
+        const raw = await this.loadData() as Record<string, unknown> | null;
+        const data = raw ?? {};
 
         const settings = Object.assign({}, DEFAULT_SETTINGS, data) as Record<string, unknown>;
         delete settings.userDictionary;
@@ -447,7 +451,11 @@ export default class SpellcheckerPlugin extends Plugin {
         }
     }
 
-    /** Читает легаси-файлы коллекций из папки ``data``. */
+    /**
+     * Читает старые файлы коллекций из папки ``data`` (миграция при обновлении).
+     *
+     * На новой установке файлов нет — возвращаются пустые коллекции.
+     */
     private async loadLegacyCollections(): Promise<PersistedCollections> {
         const [userDictionary, ignoredWords, autoReplacements] = await Promise.all([
             this.readLegacyJson(LEGACY_FILES.userDictionary).then(normalizeUserDictionary),
@@ -457,7 +465,7 @@ export default class SpellcheckerPlugin extends Plugin {
         return { userDictionary, ignoredWords, autoReplacements };
     }
 
-    /** Читает один легаси-JSON (или `[]`, если файла нет). */
+    /** Читает один старый JSON коллекции (или `[]`, если файла нет). */
     private async readLegacyJson(name: string): Promise<unknown> {
         const path = `${this.dataDir}/${name}`;
         try {
