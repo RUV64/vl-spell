@@ -10,7 +10,7 @@
  */
 import { SpellcheckerCore } from '../core/spellchecker-core';
 import { HunspellDictionary } from '../core/hunspell';
-import { embeddedDictionary } from './embedded';
+import { embeddedDictionary, embeddedFrequency } from './embedded';
 
 /** Результат загрузки основного словаря. */
 export interface LoadDataResult {
@@ -31,7 +31,7 @@ export async function loadDictionary(core: SpellcheckerCore): Promise<LoadDataRe
     core.dictionaryLoaded = false;
     try {
         const files = embeddedDictionary();
-        const dict = await HunspellDictionary.fromFiles(files);
+        const dict = await HunspellDictionary.fromFiles(files, undefined, embeddedFrequency());
         core.dictionary = dict;
         core.dictionaryLoaded = true;
         return { dictionaryReady: true, dictionaryFormat: 'hunspell', dictionarySize: dict.size };

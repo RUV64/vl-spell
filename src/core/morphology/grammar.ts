@@ -147,6 +147,9 @@ function checkAdjNoun(morph: MorphAnalyzer, text: string, tokens: Token[]): Gram
             const ok = adjP.some((a) => nounParses.some((n) => agrees(a, n)));
             if (ok) continue;
 
+            // Указательное «это» — местоимение («это материал»), а не прилагательное.
+            if (adjToken.text.toLowerCase() === 'это') continue;
+
             const noun = nounParses[0];
             const required = agreeGrammemes(noun);
             const forms = adjP.map((a) => morph.inflect(a, required)?.word);

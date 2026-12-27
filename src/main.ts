@@ -250,6 +250,7 @@ export default class SpellcheckerPlugin extends Plugin {
             this.settings.checkUppercase,
             this.settings.checkWithDigits,
             this.settings.useAutoReplacements,
+            this.settings.checkKeyboardLayout,
         );
         if (prevDictionary) {
             this.spellchecker.dictionary = prevDictionary;

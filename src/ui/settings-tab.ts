@@ -161,6 +161,18 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                 },
             },
             {
+                name: t('settings.keyboardLayout.name'),
+                desc: t('settings.keyboardLayout.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.checkKeyboardLayout)
+                        .onChange((value) => {
+                            this.plugin.settings.checkKeyboardLayout = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.reinitAndReload());
+                        }));
+                },
+            },
+            {
                 name: t('settings.autoreplace.name'),
                 desc: t('settings.autoreplace.desc'),
                 render: (setting) => {

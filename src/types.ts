@@ -82,6 +82,8 @@ export interface SpellcheckerSettings {
     checkUppercase: boolean;
     /** Проверять ли слова, содержащие цифры. */
     checkWithDigits: boolean;
+    /** Проверять раскладку клавиатуры (лат↔кир: ``"ghbdtn"`` → «привет»). */
+    checkKeyboardLayout: boolean;
     /** Использовать ли правила автозамены. */
     useAutoReplacements: boolean;
     /** Исключения грамматики: «слова» проблем, которые не показывать. */
@@ -98,6 +100,7 @@ export const DEFAULT_SETTINGS: SpellcheckerSettings = {
     liveGrammar: false,
     checkUppercase: false,
     checkWithDigits: false,
+    checkKeyboardLayout: true,
     useAutoReplacements: true,
     grammarIgnored: [],
     grammarRules: {

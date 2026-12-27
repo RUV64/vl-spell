@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { embeddedDictionary } from "../src/storage/embedded";
+import { embeddedDictionary, embeddedFrequency } from "../src/storage/embedded";
 import { HunspellDictionary } from "../src/core/hunspell";
 
 test("вшитый словарь распаковывается и работает", () => {
@@ -25,4 +25,16 @@ test("вшитый словарь: подсказки для слов с дву�
     assert.ok(dict.suggest("магозын").includes("магазин"));
     assert.ok(dict.suggest("тилифон").includes("телефон"));
     assert.equal(dict.suggest("сабака")[0], "собака");
+});
+
+test("вшитый частотный список: ранжирование по частоте", () => {
+    const { aff, dic } = embeddedDictionary();
+    const freq = embeddedFrequency();
+    assert.ok(freq.size > 10_000);
+    assert.ok(freq.has("собака") && freq.has("телефон"));
+    assert.equal(freq.has("абракадабрыкс"), false);
+
+    const dict = HunspellDictionary.fromContent({ aff, dic }, freq);
+    // Частотное «город» обгоняет редкие «грот/ворот» и попадает в топ.
+    assert.ok(dict.suggest("горот").slice(0, 5).includes("город"));
 });

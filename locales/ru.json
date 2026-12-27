@@ -58,6 +58,8 @@
   "settings.uppercase.desc": "Если выключено, слова вида «МОСКВА» игнорируются.",
   "settings.digits.name": "Проверять слова с цифрами",
   "settings.digits.desc": "Если выключено, слова вида «Айфон15» игнорируются.",
+  "settings.keyboardLayout.name": "Проверять раскладку клавиатуры",
+  "settings.keyboardLayout.desc": "Исправлять слова, набранные не в той раскладке («ghbdtn» → «привет»).",
   "settings.autoreplace.name": "Использовать автозамены",
   "settings.autoreplace.desc": "Автоматически исправлять слова из списка автозамен.",
   "settings.autoreplace.heading": "Словарь автозамен",

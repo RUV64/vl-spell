@@ -11,6 +11,7 @@
 import {
     DEFAULT_TRY_CHARS,
     EDIT_COST,
+    FREQ_MAX_PENALTY,
     HUNSPELL_WORD_SEPARATOR as WORD_SEPARATOR,
     SOFT_SIGNS,
     VOWELS,
@@ -65,6 +66,9 @@ export class HunspellDictionary {
     private readonly lowerRootWords = new Map<string, string[]>();
     private readonly affixes: ParsedAffixes;
 
+    /** Частотный список: слово (строчное) → ранг (0 — самое частое). */
+    private frequency: ReadonlyMap<string, number> = new Map();
+
     private readonly flatSuffixes: Array<{
         flag: string;
         rule: AffixRule
@@ -88,7 +92,11 @@ export class HunspellDictionary {
         }
     }
 
-    static async fromFiles(files: DictionaryFiles, onProgress?: (msg: string) => void): Promise<HunspellDictionary> {
+    static async fromFiles(
+        files: DictionaryFiles,
+        onProgress?: (msg: string) => void,
+        frequency?: ReadonlyMap<string, number>,
+    ): Promise<HunspellDictionary> {
         if (onProgress) onProgress("Parsing affixes...");
         const affixes = parseAffixes(files.aff);
 
@@ -98,6 +106,7 @@ export class HunspellDictionary {
         const parsedWords = parseDictionary(files.dic, affixes.flagMode);
 
         const dict = new HunspellDictionary(affixes);
+        if (frequency) dict.frequency = frequency;
 
         const CHUNK_SIZE = 5000;
         const total = parsedWords.length;
@@ -124,9 +133,13 @@ export class HunspellDictionary {
      *
      * Используется в тестах и для небольших словарей (без уступки UI).
      */
-    static fromContent(files: DictionaryFiles): HunspellDictionary {
+    static fromContent(
+        files: DictionaryFiles,
+        frequency?: ReadonlyMap<string, number>,
+    ): HunspellDictionary {
         const affixes = parseAffixes(files.aff);
         const dict = new HunspellDictionary(affixes);
+        if (frequency) dict.frequency = frequency;
         for (const parsed of parseDictionary(files.dic, affixes.flagMode)) {
             dict.addRootWord(parsed);
         }
@@ -399,7 +412,15 @@ export class HunspellDictionary {
     }
 
     private scoreSuggestion(word: string, candidate: string): number {
-        return weightedEditDistance(word, candidate);
+        return weightedEditDistance(word, candidate) + this.frequencyPenalty(candidate);
+    }
+
+    /** Штраф за редкость слова: 0 — частое, ``FREQ_MAX_PENALTY`` — вне списка. */
+    private frequencyPenalty(candidate: string): number {
+        if (this.frequency.size === 0) return 0;
+        const rank = this.frequency.get(candidate.toLowerCase());
+        if (rank === undefined) return FREQ_MAX_PENALTY;
+        return FREQ_MAX_PENALTY * (rank / this.frequency.size);
     }
 
     private normalizeWord(word: string): string {

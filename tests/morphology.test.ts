@@ -139,6 +139,15 @@ test("грамматика: омонимия рода/падежа не даёт
     );
 });
 
+test("грамматика: указательное «это» — не согласование прилагательного", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "это материал для проверок.");
+    assert.ok(
+        !issues.some((i) => i.kind === "agreement-adj-noun" && i.word === "это"),
+        JSON.stringify(issues),
+    );
+});
+
 test("грамматика: проблемы без замены не предлагаются", { skip: !hasData }, () => {
     const morph = createMorphAnalyzer(loadData());
     const issues = checkGrammar(morph, "составного валидного написания");

@@ -22,6 +22,42 @@ export const LATIN_TO_CYRILLIC: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Раскладка клавиатуры: латинская клавиша → русская буква (ЙЦУКЕН).
+ *
+ * Используется для исправления слов, набранных в неверной раскладке
+ * (``"ghbdtn"`` → ``"привет"``, ``"rf;ljt"`` → ``"каждое"``).
+ *
+ * :type: Readonly<Record<string, string>>
+ */
+export const KEYBOARD_LATIN_TO_CYRILLIC: Readonly<Record<string, string>> = {
+    'q': 'й', 'w': 'ц', 'e': 'у', 'r': 'к', 't': 'е', 'y': 'н', 'u': 'г',
+    'i': 'ш', 'o': 'щ', 'p': 'з', '[': 'х', ']': 'ъ',
+    'a': 'ф', 's': 'ы', 'd': 'в', 'f': 'а', 'g': 'п', 'h': 'р', 'j': 'о',
+    'k': 'л', 'l': 'д', ';': 'ж', "'": 'э',
+    'z': 'я', 'x': 'ч', 'c': 'с', 'v': 'м', 'b': 'и', 'n': 'т', 'm': 'ь',
+    ',': 'б', '.': 'ю',
+};
+
+/**
+ * Частые английские слова, которые не считаются ошибкой раскладки.
+ *
+ * Их «кириллический» перевод случайно оказывается русским словом
+ * (``here`` → ``руку``), поэтому такие слова не подчёркиваем.
+ *
+ * :type: ReadonlySet<string>
+ */
+export const KEYBOARD_LAYOUT_STOPWORDS: ReadonlySet<string> = new Set([
+    'the', 'and', 'for', 'you', 'not', 'but', 'all', 'can', 'her', 'his',
+    'one', 'our', 'out', 'who', 'did', 'get', 'has', 'him', 'how', 'man',
+    'new', 'now', 'old', 'see', 'two', 'way', 'its', 'let', 'put', 'say',
+    'she', 'too', 'use', 'are', 'was', 'were', 'here', 'there', 'where',
+    'with', 'from', 'have', 'this', 'that', 'they', 'will', 'your', 'been',
+    'when', 'what', 'each', 'them', 'then', 'some', 'more', 'very', 'does',
+    'made', 'just', 'like', 'time', 'only', 'over', 'also', 'back', 'after',
+    'work', 'first', 'well', 'even', 'want', 'these', 'give', 'most', 'any',
+]);
+
+/**
  * Регулярное выражение для извлечения «слов» из текста.
  *
  * Включает:
@@ -58,6 +94,17 @@ export const MAX_SUGGESTIONS = 5;
  * :type: number
  */
 export const MAX_CACHE_SIZE = 2000;
+
+/**
+ * Максимальный «штраф» за отсутствие слова в частотном списке.
+ *
+ * Убывающая добавка к весу подсказки: частотное слово ранжируется выше редкого
+ * при близком расстоянии редактирования. Не входящие в список слова получают
+ * этот штраф (``0.6``), самое частое — нулевой.
+ *
+ * :type: number
+ */
+export const FREQ_MAX_PENALTY = 0.6;
 
 /**
  * Разделитель «слово ↔ флаги» в словаре Hunspell (``.dic``).

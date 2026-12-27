@@ -58,6 +58,8 @@
   "settings.uppercase.desc": "When off, words like “МОСКВА” are ignored.",
   "settings.digits.name": "Check words with digits",
   "settings.digits.desc": "When off, words like “iPhone15” are ignored.",
+  "settings.keyboardLayout.name": "Check keyboard layout",
+  "settings.keyboardLayout.desc": "Fix words typed in the wrong layout (“ghbdtn” → “привет”).",
   "settings.autoreplace.name": "Use auto replacements",
   "settings.autoreplace.desc": "Automatically fix words from the auto-replacement list.",
   "settings.autoreplace.heading": "Auto-replacement dictionary",

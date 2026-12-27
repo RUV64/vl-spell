@@ -10,9 +10,15 @@
  */
 
 import { AutoReplacement, SpellError, UserDictionaryEntry } from "../types";
-import { MAX_CACHE_SIZE, MAX_SUGGESTIONS } from "./constants";
+import {
+    KEYBOARD_LATIN_TO_CYRILLIC,
+    KEYBOARD_LAYOUT_STOPWORDS,
+    MAX_CACHE_SIZE,
+    MAX_SUGGESTIONS,
+} from "./constants";
 import { HunspellDictionary } from "./hunspell";
 import { tryFixLatinMix } from "./latin-cyrillic";
+import { toCyrillicLayout } from "./keyboard-layout";
 import type { MorphAnalyzer } from "./morphology";
 import { expandUserEntry, resolveUserEntry } from "./morphology/user-entry";
 import { hasConfidentEnding } from "./morphology/endings";
@@ -64,6 +70,7 @@ export class SpellcheckerCore {
         public checkUppercase: boolean,
         public checkWithDigits: boolean,
         public useAutoReplacements: boolean,
+        public checkKeyboardLayout: boolean = true,
     ) {}
 
     /** Проверяет наличие кириллицы в строке. */
@@ -161,6 +168,28 @@ export class SpellcheckerCore {
         return this.dictionary?.has(word) ?? false;
     }
 
+    /** Известное слово: словарь (основной/пользовательский) или морфология. */
+    private isKnownRussian(word: string): boolean {
+        return this.dictionaryHas(word) || (this.morphology?.isKnown(word) ?? false);
+    }
+
+    /**
+     * Слово набрано в неверной раскладке: только символы раскладки (буквы и
+     * ``[ ] ; ' , .``), ≥4 символов, есть латинские буквы, не частое английское
+     * слово, и в кириллице даёт известное русское слово (``"ghbdtn"`` → «привет»).
+     */
+    private isLayoutError(word: string): boolean {
+        if (!this.checkKeyboardLayout) return false;
+        const lower = word.toLowerCase();
+        if (lower.length < 4 || KEYBOARD_LAYOUT_STOPWORDS.has(lower)) return false;
+        if (!/[a-z]/.test(lower)) return false;
+        for (const char of lower) {
+            if (KEYBOARD_LATIN_TO_CYRILLIC[char] === undefined) return false;
+        }
+        const cyrillic = toCyrillicLayout(lower);
+        return cyrillic !== null && this.isKnownRussian(cyrillic);
+    }
+
     /**
      * Определяет, считается ли слово корректным (не ошибкой).
      *
@@ -178,6 +207,9 @@ export class SpellcheckerCore {
         if (this.dictionary?.has(normalized)) return true;
         // Морфология: признаём слово корректным, если оно есть в OpenCorpora.
         if (this.morphology?.isKnown(normalized)) return true;
+
+        // Чистая латиница: ошибка, только если это неверная раскладка.
+        if (!this.hasCyrillic(normalized)) return !this.isLayoutError(normalized);
 
         if (!this.checkUppercase && /^[А-ЯЁ]+$/.test(normalized)) return true;
         if (!this.checkWithDigits && /\d/.test(normalized)) return true;
@@ -213,9 +245,9 @@ export class SpellcheckerCore {
             }
         }
 
-        // 2. Латиница → кириллица.
-        const fixed = tryFixLatinMix(normalized);
-        if (fixed && this.dictionaryHas(fixed)) {
+        // 2. Латиница → кириллица: визуально похожие символы и раскладка клавиатуры.
+        const fixed = this.latinCandidates(normalized).find((candidate) => this.isKnownRussian(candidate));
+        if (fixed !== undefined) {
             return this.cache(lower, [fixed]);
         }
 
@@ -235,6 +267,16 @@ export class SpellcheckerCore {
         }
 
         return this.cache(lower, suggestions);
+    }
+
+    /** Возможные исправления смешанной латиницы/кириллицы (визуально + раскладка). */
+    private latinCandidates(word: string): string[] {
+        const out: string[] = [];
+        const visual = tryFixLatinMix(word);
+        if (visual) out.push(visual);
+        const layout = toCyrillicLayout(word);
+        if (layout) out.push(layout);
+        return out;
     }
 
     /**
@@ -322,8 +364,9 @@ export class SpellcheckerCore {
         iterateWords(text, (raw, from, to) => {
             const display = normalizeForLookup(raw);
             if (!display) return;
-            if (!this.hasCyrillic(display)) return;
             if (isNumeric(display)) return;
+            // Слова без кириллицы пропускаем, если не проверяем раскладку.
+            if (!this.hasCyrillic(display) && !this.checkKeyboardLayout) return;
             if (!this.isWordValid(display)) cb(display, from, to);
         });
     }
