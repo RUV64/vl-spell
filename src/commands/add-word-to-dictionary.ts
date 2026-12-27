@@ -22,6 +22,8 @@ export interface AddWordContext {
     spellchecker: SpellcheckerCore;
     /** Сохранить `data.json` после изменения словаря. */
     persist: () => Promise<void>;
+    /** Перезапустить live-проверку (снять подчёркивание добавленного слова). */
+    updateLiveCheck: () => void;
 }
 
 /**
@@ -43,6 +45,7 @@ export async function addWordToDictionary(
             app: plugin.app,
             spellchecker: plugin.spellchecker,
             persist: () => plugin.saveSettings(),
+            updateLiveCheck: () => plugin.updateLiveCheck(),
         },
         cursorWord.rawWord,
     );
@@ -76,6 +79,7 @@ export async function addUserWord(ctx: AddWordContext, rawWord: string): Promise
 
     ctx.spellchecker.addUserDictionaryEntry(entry);
     await ctx.persist();
+    ctx.updateLiveCheck();
 
     new Notice(addedNotice(entry));
     return true;

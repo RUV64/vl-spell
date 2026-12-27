@@ -133,13 +133,13 @@ export class SpellcheckModal extends Modal {
                         app: this.app,
                         spellchecker: this.plugin.spellchecker,
                         persist: () => this.plugin.saveSettings(),
+                        updateLiveCheck: () => this.plugin.updateLiveCheck(),
                     },
                     err.word,
                 ).then((added) => {
                     if (!added) return;
                     this.localErrors.shift();
                     renderErrors();
-                    this.plugin.updateLiveCheck();
                 });
             });
         };

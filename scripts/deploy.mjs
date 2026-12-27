@@ -48,6 +48,14 @@ for (const name of readdirSync(SRC)) {
 	console.log(`[deploy] ${name} → ${join(DEST, name)}`);
 }
 
+// Морфология — отдельный ассет (data/morph); кладём в vault, если он есть локально.
+const morphSrc = join(root, 'data', 'morph');
+if (existsSync(join(morphSrc, 'words.dawg'))) {
+	mkdirSync(join(DEST, 'data'), { recursive: true });
+	cpSync(morphSrc, join(DEST, 'data', 'morph'), { recursive: true, force: true });
+	console.log('[deploy] data/morph (морфология)');
+}
+
 console.log('');
 console.log(`[deploy] ✔ ${PLUGIN_ID} → ${DEST}`);
 console.log('[deploy] В Obsidian: Ctrl+P → Reload app without saving');
