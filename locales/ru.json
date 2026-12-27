@@ -57,7 +57,7 @@
   "settings.uppercase.name": "Проверять слова, написанные прописными буквами",
   "settings.uppercase.desc": "Если выключено, слова вида «МОСКВА» игнорируются.",
   "settings.digits.name": "Проверять слова с цифрами",
-  "settings.digits.desc": "Если выключено, слова вида «iPhone15» игнорируются.",
+  "settings.digits.desc": "Если выключено, слова вида «Айфон15» игнорируются.",
   "settings.autoreplace.name": "Использовать автозамены",
   "settings.autoreplace.desc": "Автоматически исправлять слова из списка автозамен.",
   "settings.autoreplace.heading": "Словарь автозамен",

@@ -49,7 +49,8 @@ export function embedDictionaries() {
 
 	mkdirSync(assetsDir, { recursive: true });
 	for (const [src, out] of FILES) {
-		const gz = gzipSync(new Uint8Array(readFileSync(join(root, 'data', src))), { level: 9 });
+		// mtime: 0 — детерминированный заголовок (иначе сборки «грязнят» assets).
+		const gz = gzipSync(new Uint8Array(readFileSync(join(root, 'data', src))), { level: 9, mtime: 0 });
 		writeFileSync(join(assetsDir, out), gz);
 		console.log(`[embed] ${src} → assets/${out} (${(gz.length / 1024).toFixed(0)} KiB)`);
 	}
