@@ -9,11 +9,13 @@
  * и игнорируемый словари, а также правила автозамены — здесь.
  */
 
-import { AutoReplacement, SpellError } from "../types";
+import { AutoReplacement, SpellError, UserDictionaryEntry } from "../types";
 import { MAX_CACHE_SIZE, MAX_SUGGESTIONS } from "./constants";
 import { HunspellDictionary } from "./hunspell";
 import { tryFixLatinMix } from "./latin-cyrillic";
 import type { MorphAnalyzer } from "./morphology";
+import { expandUserEntry, resolveUserEntry } from "./morphology/user-entry";
+import { hasConfidentEnding } from "./morphology/endings";
 import { reshapeSuggestions } from "./morphology/suggest";
 import {
     hasCyrillic as tokenizerHasCyrillic,
@@ -39,6 +41,9 @@ export class SpellcheckerCore {
 
     /** Пользовательский словарь (``user_dictionary.json``). */
     public readonly userDictionary: Set<string> = new Set();
+
+    /** Записи пользовательского словаря (основа + характеристики). */
+    private userEntries: UserDictionaryEntry[] = [];
 
     /** Постоянно игнорируемые слова (``ignored_words.json``). */
     public readonly ignoredWords: Set<string> = new Set();
@@ -74,6 +79,80 @@ export class SpellcheckerCore {
     /** Сообщает, загружен ли основной словарь. */
     public isDictionaryReady(): boolean {
         return this.dictionaryLoaded && this.dictionary !== null;
+    }
+
+    /** Загружает записи пользовательского словаря и пересобирает формы. */
+    public setUserDictionary(entries: UserDictionaryEntry[]): void {
+        this.userEntries = [...entries];
+        this.rebuildUserDictionary();
+    }
+
+    /** Записи пользовательского словаря (только чтение). */
+    public getUserEntries(): readonly UserDictionaryEntry[] {
+        return this.userEntries;
+    }
+
+    /** Добавляет запись в словарь, если такой ещё нет; пересобирает формы. */
+    public addUserDictionaryEntry(entry: UserDictionaryEntry): void {
+        const exists = this.userEntries.some(
+            (e) => e.word === entry.word && (e.lemma ?? '') === (entry.lemma ?? ''),
+        );
+        if (!exists) this.userEntries.push(entry);
+        this.rebuildUserDictionary();
+    }
+
+    /** Устанавливает морфологический анализатор и пересобирает формы словаря. */
+    public setMorphology(morph: MorphAnalyzer | null): void {
+        this.morphology = morph;
+        this.rebuildUserDictionary();
+    }
+
+    /**
+     * Обновляет легаси-записи «как есть» (без основы) до вида «основа+характеристики»
+     * по текущей морфологии.
+     *
+     * Мигрируют только слова с **однозначным** окончанием (сильный сигнал части
+     * речи: `-ое`, `-ый`, `-ого`, `-ешь`…). Слова с короткими неоднозначными
+     * окончаниями (`-ы`, `-а`, `-и`…) остаются «как есть», чтобы не принимать
+     * за формы лишние (например, `валидны` → мнимый `валидон`).
+     *
+     * :returns: ``true``, если хотя бы одна запись была обновлена.
+     */
+    public upgradeUserDictionary(): boolean {
+        const morph = this.morphology;
+        if (!morph) return false;
+
+        let changed = false;
+        this.userEntries = this.userEntries.map((entry) => {
+            if (entry.lemma) return entry;
+            const resolved = resolveUserEntry(morph, entry.word);
+            if (resolved.kind === 'determined') {
+                const pos = (resolved.entry.tag ?? '').split(/[,\s]/)[0];
+                if (hasConfidentEnding(entry.word, pos)) {
+                    changed = true;
+                    return resolved.entry;
+                }
+            }
+            return entry;
+        });
+        if (changed) this.rebuildUserDictionary();
+        return changed;
+    }
+
+    /**
+     * Пересобирает множество распознаваемых форм пользовательского словаря:
+     * введённые слова плюс все формы, восстановленные из основ (лемм).
+     */
+    private rebuildUserDictionary(): void {
+        this.userDictionary.clear();
+        for (const entry of this.userEntries) {
+            this.userDictionary.add(normalizeForLookup(entry.word).toLowerCase());
+            if (entry.lemma && this.morphology) {
+                for (const form of expandUserEntry(this.morphology, entry)) {
+                    this.userDictionary.add(form);
+                }
+            }
+        }
     }
 
     /** Есть ли слово в основном или пользовательском словаре. */

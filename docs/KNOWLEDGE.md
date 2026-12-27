@@ -14,7 +14,7 @@
 - **Репозиторий:** `~/Документы/vl-spell` (перенесён из монорепо
   `obsidian-plugins/ruspellob`; см. §9).
 - **id / имя:** `vl-spell` / «VL Spell»
-- **Версия:** `manifest.json` (**2.0.0**); minAppVersion **1.13.0**
+- **Версия:** `manifest.json` (**2.1.0**); minAppVersion **1.13.0**
 - **Тесты:** 66 (ядро без Obsidian)
 
 ## 2. Команды
@@ -29,7 +29,8 @@ pnpm test               # node --test (ядро)
 pnpm run coverage       # покрытие по модулям
 pnpm run lint           # oxlint
 pnpm run lint:obsidian  # правила каталога Obsidian (eslint-plugin-obsidianmd)
-pnpm run fetch:dictionary   # скачать ru_RU.aff/.dic → data/
+pnpm run fetch:dictionary   # скачать ru_RU.aff/.dic → data/ (для сборки)
+pnpm run embed              # сжать словарь → assets/*.gz (вшивается в main.js)
 pnpm run morph:fetch        # скачать морфологию → data/morph (mawo-pymorphy3)
 pnpm run morph:build        # валидировать морфологию, собрать sample.json (dawg-python)
 pnpm run release:notes 2.0.0  # тело релиза из CHANGELOG
@@ -57,6 +58,7 @@ pnpm run deploy         # скопировать в vault (~/Документы/
 | `core/morphology/dictionary.ts` | парадигмы, тег/стем/нормальная форма |
 | `core/morphology/analyzer.ts` | `parse/getLexeme/inflect`, предсказание |
 | `core/morphology/suggest.ts` | `reshapeSuggestions` (подсказки в форме) |
+| `core/morphology/user-entry.ts` | форма слова для словаря (основа+характеристики) |
 | `core/morphology/grammar.ts` | `checkGrammar` (грамматические проверки) |
 
 С Obsidian: `storage/*` (`loader`, `writer`, `parse`, `morph-loader`),
@@ -79,19 +81,33 @@ pnpm run deploy         # скопировать в vault (~/Документы/
 - **Live‑линтер**: орфография (`error`) + грамматика (`warning`) с быстрым
   фиксом (lint‑action «Исправить»). Настройка `liveGrammar`.
 - **Интеграции**: команда «Проверить грамматику», контекстное меню, обработчики
-  для тулбара `vl-tools` (`src/vl-api.ts`, группа «Орфография»).
+  для тулбара `vl-tools` (`src/vl-api.ts`, группы «Проверка»/«Словарь»,
+  локализованные `title`, `version` контракта).
+- **Пользовательский словарь «основа+характеристики»**: при добавлении
+  неизвестного слова морфология определяет **лемму** и **тег**; в
+  `user_dictionary.json` пишется объект `{word, lemma, tag}`, а все формы слова
+  восстанавливаются из леммы (`src/core/morphology/user-entry.ts`).
+  Неоднозначный разбор → окно выбора формы (`src/ui/dictionary-entry-modal.ts`);
+  неопределимое слово → «как есть» (строка). Легаси-записи (строки) при загрузке
+  мигрируют до `{word, lemma, tag}` — только при **однозначном** окончании
+  (`-ое/-ый/-ого…`, `-ешь…`); короткие (`-ы/-а/-и…`) остаются «как есть».
 - **i18n** (ru/en), **декларативные настройки** (Obsidian ≥ 1.13).
 
 ## 5. Данные
 
-- **`data/ru_RU.aff` + `data/ru_RU.dic`** (~3.5 МБ) — `pnpm run fetch:dictionary`
-  (LibreOffice/dictionaries). Гит‑игнор; **входят** в релиз плагина.
+- **Словарь Hunspell** (`data/ru_RU.aff` + `data/ru_RU.dic`, ~3.5 МБ) —
+  `pnpm run fetch:dictionary` (LibreOffice/dictionaries). Гит‑игнор; **вшит в
+  `main.js` в сжатом виде** (`pnpm run embed` → `assets/*.gz`, gzip). В релизе
+  отдельных файлов данных нет.
 - **`data/morph/`** (~8.6 МБ) — `pnpm run morph:fetch` (wheel `mawo-pymorphy3`:
   `words.dawg`, `paradigms.array`, JSON). `morph:build` проверяет данные и
   генерирует `data/morph/sample.json` (эталон для тестов). Бинарники в git не
   хранятся; **в релиз не входят** (отдельный ассет).
-- Пользовательские файлы: `user_dictionary.json`, `ignored_words.json`,
-  `auto_replacements.json`.
+- Пользовательские данные — единый **`data.json`** в папке плагина (настройки +
+  `userDictionary` «основа+характеристики»/«как есть», `ignoredWords`,
+  `autoReplacements`); создаётся при первом запуске. Легаси-файлы
+  `data/{user_dictionary,ignored_words,auto_replacements}.json` мигрируют в
+  `data.json` при первом запуске.
 
 Подробности морфологии — `docs/morphology.md` (в т.ч. §12 — оценка Слоя B).
 
@@ -110,10 +126,16 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
 
 ## 7. Решения
 
+- **Словарь Hunspell вшит в `main.js`** в сжатом виде (gzip; `pnpm run embed`):
+  каталог Obsidian принимает только `main.js`/`manifest.json`/`styles.css`, поэтому
+  отдельные файлы данных (`ru_RU.aff/.dic`) не публикуются.
+- **Единый `data.json`** — настройки и пользовательские коллекции (словарь,
+  исключения, автозамены) в одном файле плагина; создаётся при первом запуске.
 - **Совместимость не поддерживаем**: `minAppVersion` 1.13.0 (декларативные настройки).
 - **Prediction‑DAWG `mawo-pymorphy3` не используется** — нестандартный 8‑байтовый
   формат; предсказание неизвестных слов — эвристика по словарю (перенос парадигмы
-  по окончанию, приоритет продуктивных частей речи).
+  по окончанию, приоритет продуктивных частей речи и **сродство окончания и части
+  речи** — `endingAffinity` в `analyzer.ts`).
 - **Морфология — отдельный ассет** (не в релизе плагина).
 - **Сборка/eslint/CI** — по образцу `rutypograph-ob` (`esbuild.config.mjs` с
   production‑флагом, oxlint + eslint‑obsidianmd, GitHub Actions).
@@ -137,6 +159,9 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
 | 2026‑12‑26 | **Морфология (Слой A)** — порт pymorphy2 на TS, данные OpenCorpora, подсказки в форме, валидация. |
 | 2026‑12‑26 | **Грамматические проверки** (согласование, запятая), команда/окно, live‑linter с быстрым фиксом, тумблеры и словарь исключений; покрытие тестами поднято. |
 | 2026‑12‑26 | **Переименование `ruSpellOB` → `vl-spell`**, перенос в отдельный репозиторий `~/Документы/vl-spell`; сборка/eslint/CI по образцу `rutypograph-ob`; релиз **2.0.0**. |
+| 2026‑12‑27 | **Релиз 2.0.1.** Интеграция с `vl-tools`: локализованные `title`, `version` контракта, публикация в `onload`/`onLayoutReady`, `unregisterHandlers` при выгрузке, группы «Проверка»/«Словарь», иконки. **Пользовательский словарь «основа+характеристики»** (`{word, lemma, tag}`, окно выбора формы, «как есть» для неопределимых). **Фикс предсказания**: окончание сопоставляется с частью речи (`endingAffinity`) — «валидное» → ADJF «валидный», формы распознаются. |
+| 2026‑12‑27 | **Релиз 2.0.2.** Миграция легаси-записей словаря (строки → `{word, lemma, tag}`) при загрузке — только при однозначном окончании; уточнено уведомление («со словоформами добавлено»). |
+| 2026‑12‑27 | **Релиз 2.1.0.** Словарь Hunspell **вшит в `main.js`** (gzip, `pnpm run embed`); пользовательские данные объединены в единый **`data.json`** (создаётся при первом запуске, легаси-файлы мигрируют). Релиз в каталог + GitHub (тег `2.1.0`). |
 
 ## 10. Лицензии
 

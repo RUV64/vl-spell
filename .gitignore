@@ -3,6 +3,9 @@ release/
 .tmp/
 coverage/
 
+# Вшитые сжатые словари (генерируются scripts/embed-dictionaries.mjs).
+assets/
+
 # Словарь Hunspell (ru_RU.aff/ru_RU.dic) — не в git: грузится fetch:dictionary.
 data/*.aff
 data/*.dic

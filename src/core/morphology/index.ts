@@ -21,6 +21,19 @@ export {
     type MorphologyData,
 } from './analyzer';
 export {
+    resolveUserEntry,
+    expandUserEntry,
+    normalizeUserWord,
+    type UserEntryOption,
+    type UserEntryResolution,
+} from './user-entry';
+export {
+    endingAffinity,
+    hasConfidentEnding,
+    ADJECTIVE_ENDINGS,
+    VERB_ENDINGS,
+} from './endings';
+export {
     RecordDawg,
     WordsDawg,
     base64ToBytes,

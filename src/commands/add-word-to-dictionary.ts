@@ -1,72 +1,89 @@
 /**
- * Команда «Добавить слово под курсором в словарь».
+ * Добавление слова в пользовательский словарь.
  *
  * .. module:: commands.add_word_to_dictionary
- *    :synopsis: Добавление слова под курсором в ``user_dictionary.json``.
+ *    :synopsis: Форма слова определяется морфологией и пишется как
+ *       основа+характеристики (все формы распознаются); при неоднозначности
+ *       пользователь выбирает вариант, при неопределимости слово пишется «как есть».
  */
 
-import { Editor, Notice } from "obsidian";
+import { App, Editor, Notice } from "obsidian";
 import type SpellcheckerPlugin from "../main";
-import { WORD_REGEX } from "../core/constants";
-import { normalizeForLookup } from "../core/tokenizer";
-import { appendToFile } from "../storage/writer";
+import type { UserDictionaryEntry } from "../types";
+import type { SpellcheckerCore } from "../core/spellchecker-core";
+import { resolveUserEntry } from "../core/morphology";
+import { getWordAtCursor } from "../editor/word-at-cursor";
+import { DictionaryEntryModal } from "../ui/dictionary-entry-modal";
 import { t } from "../i18n";
 
+/** Минимальный контекст для добавления слова (есть у команды, меню и модалки). */
+export interface AddWordContext {
+    app: App;
+    spellchecker: SpellcheckerCore;
+    /** Сохранить `data.json` после изменения словаря. */
+    persist: () => Promise<void>;
+}
+
 /**
- * Определяет слово под курсором и добавляет его в пользовательский словарь.
+ * Команда «Добавить слово под курсором в словарь».
  *
- * Сначала пытается использовать ``editor.getWordAtCursor()`` (если доступен),
- * затем выполняет поиск по offset с использованием общего
- * :data:`core.constants.WORD_REGEX`.
- *
- * :param plugin: Экземпляр плагина спеллчекера.
- * :type plugin: SpellcheckerPlugin
- * :param editor: Активный редактор Obsidian.
- * :type editor: Editor
  * :returns: Promise без значения.
- * :rtype: Promise<void>
  */
 export async function addWordToDictionary(
     plugin: SpellcheckerPlugin,
-    editor: Editor
+    editor: Editor,
 ): Promise<void> {
-    let word: string | null = null;
-
-    // Feature-detect: getWordAtCursor есть не во всех версиях API.
-    const editorAny = editor as unknown as { getWordAtCursor?: () => string };
-    if (typeof editorAny.getWordAtCursor === "function") {
-        word = editorAny.getWordAtCursor();
-    }
-
-    // Fallback — поиск по offset и общему WORD_REGEX.
-    if (!word) {
-        const text = editor.getValue();
-        const offset = editor.posToOffset(editor.getCursor());
-        WORD_REGEX.lastIndex = 0;
-        let match: RegExpExecArray | null;
-        while ((match = WORD_REGEX.exec(text)) !== null) {
-            if (match.index <= offset && offset <= match.index + match[0].length) {
-                word = match[0];
-                break;
-            }
-        }
-    }
-
-    if (!word) {
+    const cursorWord = getWordAtCursor(editor);
+    if (!cursorWord) {
         new Notice(t('notices.wordNotFound'));
         return;
     }
-
-    const clean = normalizeForLookup(word).toLowerCase();
-    if (!clean) return;
-
-    await appendToFile(
-        plugin.app,
-        `${plugin.dataDir}/user_dictionary.json`,
-        clean,
-        plugin.spellchecker.userDictionary
+    await addUserWord(
+        {
+            app: plugin.app,
+            spellchecker: plugin.spellchecker,
+            persist: () => plugin.saveSettings(),
+        },
+        cursorWord.rawWord,
     );
+}
 
-    new Notice(t('notices.wordAdded', { word: clean }));
-    plugin.updateLiveCheck();
+/**
+ * Определяет форму слова и добавляет запись в словарь.
+ *
+ * Алгоритм:
+ *
+ * 1. морфология даёт единственный разбор → пишем основу+характеристики;
+ * 2. несколько разборов → пользователь выбирает вариант (модалка);
+ * 3. разбора нет → пишем слово «как есть».
+ *
+ * :returns: ``true``, если запись добавлена; ``false`` при отмене.
+ */
+export async function addUserWord(ctx: AddWordContext, rawWord: string): Promise<boolean> {
+    const resolution = resolveUserEntry(ctx.spellchecker.morphology, rawWord);
+
+    let entry: UserDictionaryEntry;
+    if (resolution.kind === 'determined') {
+        entry = resolution.entry;
+    } else if (resolution.kind === 'ambiguous') {
+        const choice = await DictionaryEntryModal.pick(ctx.app, resolution.word, resolution.options);
+        if (!choice) return false;
+        entry = { word: resolution.word, lemma: choice.lemma, tag: choice.tag };
+    } else {
+        entry = { word: resolution.word };
+    }
+    if (!entry.word) return false;
+
+    ctx.spellchecker.addUserDictionaryEntry(entry);
+    await ctx.persist();
+
+    new Notice(addedNotice(entry));
+    return true;
+}
+
+/** Текст уведомления о добавлении записи. */
+function addedNotice(entry: UserDictionaryEntry): string {
+    return entry.lemma
+        ? t('notices.wordAddedForm', { word: entry.word })
+        : t('notices.wordAdded', { word: entry.word });
 }

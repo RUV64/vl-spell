@@ -41,6 +41,24 @@ export interface AutoReplacement {
     replacement: string;
 }
 
+/**
+ * Запись пользовательского словаря (``user_dictionary.json``).
+ *
+ * Слово хранится так же, как в основном морфологическом словаре: **основа**
+ * (``lemma`` — начальная форма) + **характеристики** (``tag`` — тег OpenCorpora).
+ * Это позволяет распознавать не только введённую форму, но и все формы слова.
+ *
+ * Если форму определить не удалось, хранится только ``word`` («как есть»).
+ */
+export interface UserDictionaryEntry {
+    /** Форма слова, добавленная пользователем (нормализованная). */
+    word: string;
+    /** Начальная форма (основа); отсутствует для неопределимых слов. */
+    lemma?: string;
+    /** Характеристики — тег OpenCorpora; отсутствует для неопределимых слов. */
+    tag?: string;
+}
+
 /** Настройка «Язык интерфейса». `auto` — по системе. */
 export type LanguageSetting = 'auto' | 'ru' | 'en';
 
@@ -54,9 +72,7 @@ export type GrammarRuleId =
 /** Включённые правила грамматики. */
 export type GrammarRules = Record<GrammarRuleId, boolean>;
 
-/**
- * Настройки плагина, сохраняемые в ``data.json`` Obsidian.
- */
+/** Настройки плагина, сохраняемые в ``data.json`` Obsidian. */
 export interface SpellcheckerSettings {
     /** Включён ли live-режим (подчёркивание ошибок в редакторе). */
     liveCheck: boolean;
@@ -92,3 +108,22 @@ export const DEFAULT_SETTINGS: SpellcheckerSettings = {
     },
     language: 'auto',
 };
+
+/**
+ * Пользовательские коллекции, сохраняемые вместе с настройками в одном
+ * ``data.json`` (в папке плагина): словарь, исключения и автозамены.
+ */
+export interface PersistedCollections {
+    /** Пользовательский словарь (основа+характеристики и «как есть»). */
+    userDictionary: UserDictionaryEntry[];
+    /** Постоянно игнорируемые слова. */
+    ignoredWords: string[];
+    /** Правила автозамены. */
+    autoReplacements: AutoReplacement[];
+}
+
+/** Пустые пользовательские коллекции. */
+export function emptyCollections(): PersistedCollections {
+    return { userDictionary: [], ignoredWords: [], autoReplacements: [] };
+}
+

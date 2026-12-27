@@ -11,6 +11,7 @@
   "notices.noErrors": "No errors found!",
   "notices.wordNotFound": "Could not determine the word under the cursor.",
   "notices.wordAdded": "Word “{word}” added to the user dictionary.",
+  "notices.wordAddedForm": "Word “{word}” with word forms added to the user dictionary.",
 
   "status.notLoaded": "Dictionary not loaded",
   "status.loading": "Loading dictionary...",
@@ -63,7 +64,8 @@
   "settings.autoreplace.hint": "Format: “wrong_word:right_word”. One rule per line.",
   "settings.autoreplace.placeholder": "зделать:сделать\nпожалуста:пожалуйста",
   "settings.dictionaries.heading": "Dictionary management",
-  "vl.group.spelling": "Spelling",
+  "vl.group.check": "Check",
+  "vl.group.dictionary": "Dictionary",
   "commands.checkGrammar": "Check grammar",
   "notices.grammarNoMorph": "Morphology is not loaded (no data/morph).",
   "notices.grammarNoIssues": "No grammar issues found.",
@@ -77,5 +79,28 @@
   "grammar.next": "Skip",
   "grammar.ignore": "Ignore",
   "grammar.found": "Found: {word}",
-  "settings.dictionaries.info": "Dictionaries are stored in {dir}. Main dictionary: {status}. Files user_dictionary.json and ignored_words.json can be edited manually or via plugin commands."
+
+  "dictionary.title": "Add to dictionary",
+  "dictionary.question": "The word “{word}” has multiple parses. Choose a form:",
+  "dictionary.cancel": "Cancel",
+
+  "pos.noun": "noun",
+  "pos.adj": "adjective",
+  "pos.adjShort": "short adjective",
+  "pos.comparative": "comparative",
+  "pos.verb": "verb",
+  "pos.infinitive": "infinitive",
+  "pos.participle": "participle",
+  "pos.participleShort": "short participle",
+  "pos.gerund": "gerund",
+  "pos.numeral": "numeral",
+  "pos.adverb": "adverb",
+  "pos.pronoun": "pronoun",
+  "pos.predicative": "predicative",
+  "pos.preposition": "preposition",
+  "pos.conjunction": "conjunction",
+  "pos.particle": "particle",
+  "pos.interjection": "interjection",
+  "pos.unknown": "unknown",
+  "settings.dictionaries.info": "Dictionary, exceptions and auto-replacements are stored in {file}. The main dictionary is embedded in the plugin: {status}."
 }

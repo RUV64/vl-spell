@@ -13,6 +13,7 @@
 import { Dictionary, ParadigmForm } from './dictionary';
 import { Tag } from './tag';
 import { ReplaceMap, WordsDawg } from './dawg';
+import { endingAffinity } from './endings';
 
 /** Один разбор слова. */
 export interface Parse {
@@ -118,7 +119,11 @@ export class MorphAnalyzer {
                         if (!tag.isProductive()) continue;
 
                         const suffix = this.dict.suffixes[this.dict.paradigms[paraId][idx]];
-                        const score = (suffix === end ? 100 : 0)
+                        const endingBonus = suffix && end.endsWith(suffix)
+                            ? (suffix === end ? 100 : 40)
+                            : 0;
+                        const score = endingBonus
+                            + endingAffinity(tag.pos, suffix)
                             + (POS_PRIORITY[tag.pos] ?? 5)
                             + len;
                         if (!best || score > best.score) best = { paraId, idx, tag, score };

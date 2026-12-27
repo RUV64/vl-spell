@@ -212,6 +212,14 @@ test("морфология: предсказанный разбор имеет �
     assert.ok(p.score < 1 && p.score > 0);
 });
 
+test("морфология: предсказание по окончанию выбирает прилагательное", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const n = morph.parse("валидное")[0];
+    assert.equal(n.tag.pos, "ADJF");
+    assert.equal(n.normalForm, "валидный");
+    assert.equal(morph.parse("пушистый")[0].tag.pos, "ADJF");
+});
+
 test("грамматика: числительное 11–14", { skip: !hasData }, () => {
     const morph = createMorphAnalyzer(loadData());
     const issues = checkGrammar(morph, "11 книга лежит.");

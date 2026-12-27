@@ -11,6 +11,7 @@
   "notices.noErrors": "Ошибок не найдено!",
   "notices.wordNotFound": "Не удалось определить слово под курсором.",
   "notices.wordAdded": "Слово «{word}» добавлено в пользовательский словарь.",
+  "notices.wordAddedForm": "Слово «{word}» со словоформами добавлено в пользовательский словарь.",
 
   "status.notLoaded": "Словарь не загружен",
   "status.loading": "Загрузка словаря...",
@@ -63,7 +64,8 @@
   "settings.autoreplace.hint": "Формат: «ошибочное_слово:правильное_слово». Каждое правило с новой строки.",
   "settings.autoreplace.placeholder": "зделать:сделать\nпожалуста:пожалуйста",
   "settings.dictionaries.heading": "Управление словарями",
-  "vl.group.spelling": "Орфография",
+  "vl.group.check": "Проверка",
+  "vl.group.dictionary": "Словарь",
   "commands.checkGrammar": "Проверить грамматику",
   "notices.grammarNoMorph": "Морфология не загружена (нет data/morph).",
   "notices.grammarNoIssues": "Грамматических проблем не найдено.",
@@ -77,5 +79,28 @@
   "grammar.next": "Пропустить",
   "grammar.ignore": "В исключения",
   "grammar.found": "Найдено: {word}",
-  "settings.dictionaries.info": "Словари хранятся в папке {dir}. Основной словарь: {status}. Файлы user_dictionary.json и ignored_words.json можно править вручную или через команды плагина."
+
+  "dictionary.title": "Добавить в словарь",
+  "dictionary.question": "У слова «{word}» несколько разборов. Выберите форму:",
+  "dictionary.cancel": "Отмена",
+
+  "pos.noun": "существительное",
+  "pos.adj": "прилагательное",
+  "pos.adjShort": "краткое прилагательное",
+  "pos.comparative": "компаратив",
+  "pos.verb": "глагол",
+  "pos.infinitive": "инфинитив",
+  "pos.participle": "причастие",
+  "pos.participleShort": "краткое причастие",
+  "pos.gerund": "деепричастие",
+  "pos.numeral": "числительное",
+  "pos.adverb": "наречие",
+  "pos.pronoun": "местоимение",
+  "pos.predicative": "предикатив",
+  "pos.preposition": "предлог",
+  "pos.conjunction": "союз",
+  "pos.particle": "частица",
+  "pos.interjection": "междометие",
+  "pos.unknown": "неизвестно",
+  "settings.dictionaries.info": "Словарь, исключения и автозамены хранятся в {file}. Основной словарь вшит в плагин: {status}."
 }

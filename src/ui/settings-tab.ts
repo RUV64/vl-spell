@@ -11,7 +11,6 @@ import { App, PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
 import type SpellcheckerPlugin from '../main';
 import { t, detectLocale, nativeName } from '../i18n';
 import type { AutoReplacement, LanguageSetting } from '../types';
-import { saveAutoReplacements } from '../storage/writer';
 
 export class SpellcheckerSettingTab extends PluginSettingTab {
     constructor(app: App, private readonly plugin: SpellcheckerPlugin) {
@@ -20,7 +19,7 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
 
     /** Декларативное описание настроек (Obsidian ≥ 1.13). */
     getSettingDefinitions(): SettingDefinitionItem[] {
-        const dataDir = this.plugin.dataDir;
+        const dataFile = this.plugin.dataFile;
 
         return [
             {
@@ -198,7 +197,7 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
             {
                 name: t('settings.dictionaries.heading'),
                 desc: t('settings.dictionaries.info', {
-                    dir: dataDir,
+                    file: dataFile,
                     status: this.plugin.dictionaryStatusText(),
                 }),
                 render: () => { /* только информация */ },
@@ -217,9 +216,9 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                 if (pattern && replacement) replacements.push({ pattern, replacement });
             }
         }
-        await saveAutoReplacements(this.app, `${this.plugin.dataDir}/auto_replacements.json`, replacements);
         this.plugin.spellchecker.autoReplacements = replacements;
         this.plugin.spellchecker.clearSuggestionsCache();
+        await this.plugin.saveSettings();
         this.plugin.updateLiveCheck();
     }
 }

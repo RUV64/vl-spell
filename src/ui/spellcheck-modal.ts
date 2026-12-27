@@ -16,7 +16,7 @@
 import { App, Editor, Modal } from "obsidian";
 import type SpellcheckerPlugin from "../main";
 import { SpellError } from "../types";
-import { appendToFile } from "../storage/writer";
+import { addUserWord } from "../commands/add-word-to-dictionary";
 import { t } from "../i18n";
 
 /**
@@ -114,30 +114,29 @@ export class SpellcheckModal extends Modal {
                 this.plugin.updateLiveCheck();
             });
 
-            // «Пропустить всё» — постоянно (ignored_words.json).
+            // «Пропустить всё» — постоянно (в data.json).
             const ignorePermBtn = btnContainer.createEl("button", { text: t('modal.skipAll') });
             ignorePermBtn.addEventListener("click", () => {
-                void appendToFile(
-                    this.app,
-                    `${this.plugin.dataDir}/ignored_words.json`,
-                    err.word,
-                    this.plugin.spellchecker.ignoredWords,
-                ).then(() => {
+                this.plugin.spellchecker.ignoredWords.add(err.word.toLowerCase());
+                void this.plugin.saveSettings().then(() => {
                     this.localErrors.shift();
                     renderErrors();
                     this.plugin.updateLiveCheck();
                 });
             });
 
-            // «Добавить в словарь» — user_dictionary.json.
+            // «Добавить в словарь» — data.json (основа+характеристики).
             const dictBtn = btnContainer.createEl("button", { text: t('modal.addToDictionary') });
             dictBtn.addEventListener("click", () => {
-                void appendToFile(
-                    this.app,
-                    `${this.plugin.dataDir}/user_dictionary.json`,
+                void addUserWord(
+                    {
+                        app: this.app,
+                        spellchecker: this.plugin.spellchecker,
+                        persist: () => this.plugin.saveSettings(),
+                    },
                     err.word,
-                    this.plugin.spellchecker.userDictionary,
-                ).then(() => {
+                ).then((added) => {
+                    if (!added) return;
                     this.localErrors.shift();
                     renderErrors();
                     this.plugin.updateLiveCheck();

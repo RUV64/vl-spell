@@ -4,18 +4,29 @@
  * Тонкий слой жизненного цикла (:meth:`onload`). Бизнес-логика вынесена:
  *
  * * :mod:`core` — чистая логика проверки (без Obsidian);
- * * :mod:`storage` — загрузка/сохранение словарей (BIN/JSON);
+ * * :mod:`storage` — вшитый словарь и морфология;
  * * :mod:`editor` — интеграция с CodeMirror (линтер, контекстное меню);
  * * :mod:`commands` — команды палитры;
  * * :mod:`ui` — модальное окно и вкладка настроек.
  *
- * Путь к ``dataDir`` вычисляется из ``manifest.dir`` и не зависит от
- * ``configDir`` и идентификатора плагина.
+ * Основной словарь Hunspell вшит в `main.js` (в сжатом виде). Пользовательские
+ * коллекции (словарь, исключения, автозамены) и настройки хранятся в одном
+ * `data.json` в папке плагина (создаётся при первом запуске).
  */
 import { MarkdownView, Plugin, Editor, Menu } from 'obsidian';
 import { SpellcheckerCore } from './core/spellchecker-core';
-import { SpellcheckerSettings, DEFAULT_SETTINGS } from './types';
-import { loadDataDir, LoadDataResult } from './storage/loader';
+import {
+    SpellcheckerSettings,
+    DEFAULT_SETTINGS,
+    emptyCollections,
+    type PersistedCollections,
+} from './types';
+import { loadDictionary, LoadDataResult } from './storage/loader';
+import {
+    normalizeUserDictionary,
+    normalizeWordList,
+    normalizeAutoReplacements,
+} from './storage/parse';
 import { LinterController } from './editor/linter-controller';
 import { handleEditorMenu, ContextMenuContext } from './editor/context-menu';
 import { SpellcheckerSettingTab } from './ui/settings-tab';
@@ -28,6 +39,8 @@ import { loadMorphology } from './storage/morph-loader';
 import { checkGrammar, type MorphAnalyzer, type GrammarIssue } from './core/morphology';
 import {
     publishToVlTools,
+    unpublishFromVlTools,
+    VL_API_VERSION,
     type VlEditorContext,
     type VlHandlersProvider,
 } from './vl-api';
@@ -35,16 +48,32 @@ import {
 /** Состояние основного словаря (для UI). */
 type DictionaryState = 'none' | 'loading' | 'ready' | 'error';
 
+/** Имена легаси-файлов коллекций (до объединения в `data.json`). */
+const LEGACY_FILES = {
+    userDictionary: 'user_dictionary.json',
+    ignoredWords: 'ignored_words.json',
+    autoReplacements: 'auto_replacements.json',
+} as const;
+
 /** Основной класс плагина Obsidian. */
 export default class SpellcheckerPlugin extends Plugin {
-    /** Настройки плагина (сохраняются в ``data.json`` Obsidian). */
+    /** Настройки плагина (сохраняются в ``data.json``). */
     settings!: SpellcheckerSettings;
 
     /** Активное ядро проверки; пересоздаётся при изменении настроек. */
     spellchecker!: SpellcheckerCore;
 
-    /** Путь к папке ``data`` внутри директории плагина. */
+    /** Путь к папке ``data`` внутри директории плагина (морфология). */
     public dataDir!: string;
+
+    /** Путь к ``data.json`` плагина (настройки + коллекции). */
+    public dataFile!: string;
+
+    /** Пользовательские коллекции (часть ``data.json``). */
+    private collections: PersistedCollections = emptyCollections();
+
+    /** Нужно ли создать/дописать ``data.json`` при первом запуске. */
+    private firstRun = false;
 
     /** Состояние основного словаря. */
     public dictionaryState: DictionaryState = 'none';
@@ -61,7 +90,7 @@ export default class SpellcheckerPlugin extends Plugin {
     /** Контроллер линтера CodeMirror (регистрация и перезапуск). */
     private linterController!: LinterController;
 
-    /** Промис текущей/последней загрузки словарей. */
+    /** Промис текущей/последней загрузки словаря. */
     private dictionaryLoadPromise: Promise<LoadDataResult> | null = null;
 
     /**
@@ -69,14 +98,18 @@ export default class SpellcheckerPlugin extends Plugin {
      * чтобы не блокировать запуск Obsidian.
      */
     async onload(): Promise<void> {
+        // Надёжные пути: manifest.dir — официальный, не зависит от configDir.
+        this.dataDir = `${this.manifest.dir}/data`;
+        this.dataFile = `${this.manifest.dir}/data.json`;
+
         await this.loadSettings();
         setLocale(resolveLocale(this.settings.language));
-
-        // Надёжный путь: manifest.dir — официальный, не зависит от configDir.
-        this.dataDir = `${this.manifest.dir}/data`;
         await this.ensureDataDir();
 
         this.reinitSpellchecker();
+
+        // Создаём/мигрируем data.json при первом запуске.
+        if (this.firstRun) await this.saveSettings();
 
         // Линтер регистрируется ОДИН РАЗ.
         this.linterController = new LinterController(
@@ -114,9 +147,9 @@ export default class SpellcheckerPlugin extends Plugin {
             this.app.workspace.on('editor-menu', (menu: Menu, editor: Editor) => {
                 const ctx: ContextMenuContext = {
                     app: this.app,
-                    dataDir: this.dataDir,
                     spellchecker: this.spellchecker,
                     updateLiveCheck: () => this.updateLiveCheck(),
+                    persist: () => this.saveSettings(),
                 };
                 handleEditorMenu(menu, editor, ctx);
 
@@ -131,14 +164,22 @@ export default class SpellcheckerPlugin extends Plugin {
             }),
         );
 
-        // Публикуем обработчики для тулбара vl-tools (если он есть).
+        // Публикуем обработчики для тулбара vl-tools (если он есть): сразу в
+        // onload и после готовности workspace — порядок загрузки плагинов не
+        // гарантирован.
+        this.publishVlApi();
         this.app.workspace.onLayoutReady(() => this.publishVlApi());
 
-        // Фоновая загрузка словарей — не блокируем onload.
+        // Фоновая загрузка словаря — не блокируем onload.
         this.startDictionaryLoad();
 
         // Морфология (опционально): грузится в фоне, подключается к ядру.
         this.startMorphologyLoad();
+    }
+
+    /** Выгрузка плагина: снимаем обработчики с тулбара `vl-tools`. */
+    onunload(): void {
+        unpublishFromVlTools(this.app, this.manifest.id);
     }
 
     /** Текст статуса словаря для интерфейса (локализованный). */
@@ -160,7 +201,7 @@ export default class SpellcheckerPlugin extends Plugin {
         setLocale(resolveLocale(this.settings.language));
     }
 
-    /** Ожидает завершения текущей загрузки словарей. */
+    /** Ожидает завершения текущей загрузки словаря. */
     async ensureDictionariesLoaded(): Promise<LoadDataResult | null> {
         return this.dictionaryLoadPromise ? await this.dictionaryLoadPromise : null;
     }
@@ -178,20 +219,30 @@ export default class SpellcheckerPlugin extends Plugin {
             this.spellchecker.dictionary = prevDictionary;
             this.spellchecker.dictionaryLoaded = prevLoaded;
         }
-        this.spellchecker.morphology = this.morphology;
+        this.spellchecker.setMorphology(this.morphology);
+        this.applyCollections(this.spellchecker);
     }
 
-    /** Перезагружает все словари в текущее ядро. */
+    /** Применяет пользовательские коллекции к ядру. */
+    private applyCollections(core: SpellcheckerCore): void {
+        core.setUserDictionary(this.collections.userDictionary);
+        core.ignoredWords.clear();
+        for (const word of this.collections.ignoredWords) core.ignoredWords.add(word);
+        core.autoReplacements = [...this.collections.autoReplacements];
+    }
+
+    /** Строит основной словарь Hunspell из вшитых данных в текущее ядро. */
     async reloadDictionaries(): Promise<LoadDataResult> {
-        return await loadDataDir(this.app, this.dataDir, this.spellchecker);
+        return await loadDictionary(this.spellchecker);
     }
 
-    /** Переинициализирует ядро, перезагружает словари и обновляет live-проверку. */
+    /** Переинициализирует ядро, перезагружает словарь и обновляет live-проверку. */
     async reinitAndReload(): Promise<void> {
         this.reinitSpellchecker();
         this.dictionaryState = 'loading';
         this.dictionaryLoadPromise = this.reloadDictionaries();
         this.applyLoadResult(await this.dictionaryLoadPromise);
+        this.migrateUserDictionary();
         this.updateLiveCheck();
     }
 
@@ -200,17 +251,18 @@ export default class SpellcheckerPlugin extends Plugin {
         this.linterController?.updateLiveCheck();
     }
 
-    /** Запускает фоновую загрузку словарей и обновляет статус. */
+    /** Запускает фоновую загрузку словаря и обновляет статус. */
     private startDictionaryLoad(): void {
         this.dictionaryState = 'loading';
         this.dictionaryLoadPromise = this.reloadDictionaries()
             .then((result) => {
                 this.applyLoadResult(result);
+                this.migrateUserDictionary();
                 this.updateLiveCheck();
                 return result;
             })
             .catch((e) => {
-                console.error('[Spellchecker] Ошибка фоновой загрузки словарей', e);
+                console.error('[Spellchecker] Ошибка фоновой загрузки словаря', e);
                 this.dictionaryState = 'error';
                 this.dictionaryFormat = 'none';
                 this.dictionarySize = 0;
@@ -229,9 +281,19 @@ export default class SpellcheckerPlugin extends Plugin {
     private startMorphologyLoad(): void {
         void loadMorphology(this.app, `${this.dataDir}/morph`).then((morph) => {
             this.morphology = morph;
-            if (this.spellchecker) this.spellchecker.morphology = morph;
+            this.spellchecker?.setMorphology(morph);
+            this.migrateUserDictionary();
             if (morph) this.updateLiveCheck();
         });
+    }
+
+    /**
+     * Мигрирует легаси-записи словаря («как есть» → основа+характеристики)
+     * и сохраняет `data.json`, если что-то обновилось.
+     */
+    private migrateUserDictionary(): void {
+        if (!this.morphology) return;
+        if (this.spellchecker.upgradeUserDictionary()) void this.saveSettings();
     }
 
     /** Грамматические проблемы текста (с учётом словаря исключений и правил). */
@@ -273,66 +335,149 @@ export default class SpellcheckerPlugin extends Plugin {
     /**
      * Публикует обработчики в тулбар `vl-tools` (если он загружен).
      *
+     * Названия передаются локализованными (`title`); `titleKey` оставлен
+     * заделом под общий слой i18n.
+     *
      * :returns: ``undefined``.
      */
     private publishVlApi(): void {
+        const currentEditor = (ctx: VlEditorContext): Editor | null =>
+            ctx.editor ?? this.getActiveEditor();
+        const withEditor = (action: (editor: Editor) => void) =>
+            (ctx: VlEditorContext): void => {
+                const editor = currentEditor(ctx);
+                if (editor) action(editor);
+            };
+        const commandId = (id: string): string => `${this.manifest.id}:${id}`;
+
         const provider: VlHandlersProvider = {
             pluginId: this.manifest.id,
             pluginName: this.manifest.name,
-            groups: [{ id: 'spelling', titleKey: 'vl.group.spelling', order: 50 }],
+            version: VL_API_VERSION,
+            groups: [
+                {
+                    id: 'check',
+                    title: t('vl.group.check'),
+                    titleKey: 'vl.group.check',
+                    icon: 'spell-check',
+                    order: 50,
+                },
+                {
+                    id: 'dictionary',
+                    title: t('vl.group.dictionary'),
+                    titleKey: 'vl.group.dictionary',
+                    icon: 'book-plus',
+                    order: 51,
+                },
+            ],
             handlers: [
                 {
                     id: 'check-current-note',
+                    title: t('commands.checkCurrentNote'),
                     titleKey: 'commands.checkCurrentNote',
-                    group: 'spelling',
-                    icon: 'spell-check',
-                    available: (ctx: VlEditorContext) => Boolean(ctx.editor ?? this.getActiveEditor()),
-                    run: (ctx: VlEditorContext) => {
-                        const editor = ctx.editor ?? this.getActiveEditor();
-                        if (editor) void checkCurrentNote(this, editor);
-                    },
+                    group: 'check',
+                    icon: 'file-check',
+                    command: commandId('check-current-note'),
+                    available: (ctx: VlEditorContext) => Boolean(currentEditor(ctx)),
+                    run: withEditor((editor) => { void checkCurrentNote(this, editor); }),
                 },
                 {
                     id: 'check-all-nested-notes',
+                    title: t('commands.checkAllNested'),
                     titleKey: 'commands.checkAllNested',
-                    group: 'spelling',
+                    group: 'check',
                     icon: 'files',
+                    command: commandId('check-all-nested-notes'),
                     run: () => checkAllNestedNotes(this),
                 },
                 {
-                    id: 'add-word-to-dictionary',
-                    titleKey: 'commands.addWordToDictionary',
-                    group: 'spelling',
-                    icon: 'book-plus',
-                    available: (ctx: VlEditorContext) => Boolean(ctx.editor ?? this.getActiveEditor()),
-                    run: (ctx: VlEditorContext) => {
-                        const editor = ctx.editor ?? this.getActiveEditor();
-                        if (editor) void addWordToDictionary(this, editor);
-                    },
+                    id: 'check-grammar',
+                    title: t('commands.checkGrammar'),
+                    titleKey: 'commands.checkGrammar',
+                    group: 'check',
+                    icon: 'languages',
+                    command: commandId('check-grammar'),
+                    available: (ctx: VlEditorContext) => Boolean(currentEditor(ctx)),
+                    run: withEditor((editor) => checkGrammarCommand(this, editor)),
                 },
                 {
-                    id: 'check-grammar',
-                    titleKey: 'commands.checkGrammar',
-                    group: 'spelling',
-                    icon: 'check-check',
-                    available: (ctx: VlEditorContext) => Boolean(ctx.editor ?? this.getActiveEditor()),
-                    run: (ctx: VlEditorContext) => {
-                        const editor = ctx.editor ?? this.getActiveEditor();
-                        if (editor) checkGrammarCommand(this, editor);
-                    },
+                    id: 'add-word-to-dictionary',
+                    title: t('commands.addWordToDictionary'),
+                    titleKey: 'commands.addWordToDictionary',
+                    group: 'dictionary',
+                    icon: 'book-plus',
+                    command: commandId('add-word-to-dictionary'),
+                    available: (ctx: VlEditorContext) => Boolean(currentEditor(ctx)),
+                    run: withEditor((editor) => { void addWordToDictionary(this, editor); }),
                 },
             ],
         };
         publishToVlTools(this.app, provider);
     }
 
-    /** Загружает настройки, объединяя сохранённые значения со значениями по умолчанию. */
+    /**
+     * Загружает настройки и пользовательские коллекции из `data.json`.
+     *
+     * Если коллекций в `data.json` ещё нет, читает легаси-файлы
+     * (`user_dictionary.json`, `ignored_words.json`, `auto_replacements.json`)
+     * и помечает запуск как первый, чтобы создать/мигрировать `data.json`.
+     */
     async loadSettings(): Promise<void> {
-        this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+        const data = (await this.loadData() as Record<string, unknown> | null) ?? {};
+
+        const settings = Object.assign({}, DEFAULT_SETTINGS, data) as Record<string, unknown>;
+        delete settings.userDictionary;
+        delete settings.ignoredWords;
+        delete settings.autoReplacements;
+        this.settings = settings as unknown as SpellcheckerSettings;
+
+        const hasCollections = 'userDictionary' in data
+            || 'ignoredWords' in data
+            || 'autoReplacements' in data;
+        if (hasCollections) {
+            this.collections = {
+                userDictionary: normalizeUserDictionary(data.userDictionary),
+                ignoredWords: normalizeWordList(data.ignoredWords),
+                autoReplacements: normalizeAutoReplacements(data.autoReplacements),
+            };
+            this.firstRun = false;
+        } else {
+            this.collections = await this.loadLegacyCollections();
+            this.firstRun = true;
+        }
     }
 
-    /** Сохраняет текущие настройки плагина. */
+    /** Читает легаси-файлы коллекций из папки ``data``. */
+    private async loadLegacyCollections(): Promise<PersistedCollections> {
+        const [userDictionary, ignoredWords, autoReplacements] = await Promise.all([
+            this.readLegacyJson(LEGACY_FILES.userDictionary).then(normalizeUserDictionary),
+            this.readLegacyJson(LEGACY_FILES.ignoredWords).then(normalizeWordList),
+            this.readLegacyJson(LEGACY_FILES.autoReplacements).then(normalizeAutoReplacements),
+        ]);
+        return { userDictionary, ignoredWords, autoReplacements };
+    }
+
+    /** Читает один легаси-JSON (или `[]`, если файла нет). */
+    private async readLegacyJson(name: string): Promise<unknown> {
+        const path = `${this.dataDir}/${name}`;
+        try {
+            if (!(await this.app.vault.adapter.exists(path))) return [];
+            return JSON.parse(await this.app.vault.adapter.read(path)) as unknown;
+        } catch (e) {
+            console.error(`[Spellchecker] Не удалось прочитать ${path}`, e);
+            return [];
+        }
+    }
+
+    /** Сохраняет настройки и пользовательские коллекции в `data.json`. */
     async saveSettings(): Promise<void> {
-        await this.saveData(this.settings);
+        if (this.spellchecker) {
+            this.collections = {
+                userDictionary: [...this.spellchecker.getUserEntries()],
+                ignoredWords: [...this.spellchecker.ignoredWords],
+                autoReplacements: [...this.spellchecker.autoReplacements],
+            };
+        }
+        await this.saveData({ ...this.settings, ...this.collections });
     }
 }

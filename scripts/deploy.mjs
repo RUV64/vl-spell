@@ -3,8 +3,9 @@
  * Деплой собранного плагина VL Spell в vault Obsidian.
  *
  * Берёт release/vl-spell-v.<version>/vl-spell/ (main.js, manifest.json,
- * styles.css, data/) и копирует в <vault>/.obsidian/plugins/vl-spell/.
- * Папка data/ сохраняется: словари пользователя и dictionary.bin не затираются.
+ * styles.css, LICENSE) и копирует в <vault>/.obsidian/plugins/vl-spell/.
+ * Словарь Hunspell вшит в main.js; в vault сохраняются data.json (настройки и
+ * пользовательские словари) и папка data/ (морфология).
  *
  * Путь к vault:
  *   1. Переменная окружения OBSIDIAN_VAULT (если задана).

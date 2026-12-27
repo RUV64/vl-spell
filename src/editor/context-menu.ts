@@ -8,15 +8,15 @@
  *
  * * «Заменить на «…»»;
  * * «Пропустить «X»» — временно (до перезагрузки);
- * * «Пропустить всё «X»» — постоянно (в ``ignored_words.json``);
- * * «Добавить «X» в словарь» — в ``user_dictionary.json``.
+ * * «Пропустить всё «X»» — постоянно (в ``data.json``);
+ * * «Добавить «X» в словарь» — в ``data.json`` (основа+характеристики).
  */
 
 import { App, Editor, Menu } from "obsidian";
-import { WORD_REGEX } from "../core/constants";
 import { SpellcheckerCore } from "../core/spellchecker-core";
 import { normalizeForLookup } from "../core/tokenizer";
-import { appendToFile } from "../storage/writer";
+import { getWordAtCursor } from "./word-at-cursor";
+import { addUserWord } from "../commands/add-word-to-dictionary";
 import { t } from "../i18n";
 
 /**
@@ -24,22 +24,22 @@ import { t } from "../i18n";
  *
  * :ivar app: Экземпляр приложения Obsidian.
  * :vartype app: App
- * :ivar dataDir: Путь к папке ``data`` плагина.
- * :vartype dataDir: string
  * :ivar spellchecker: Активный экземпляр ядра спеллчекера.
  * :vartype spellchecker: SpellcheckerCore
  * :ivar updateLiveCheck: Колбэк перезапуска live-проверки во всех редакторах.
  * :vartype updateLiveCheck: () => void
+ * :ivar persist: Колбэк сохранения `data.json` после изменения словарей.
+ * :vartype persist: () => Promise<void>
  */
 export interface ContextMenuContext {
     /** Экземпляр приложения Obsidian. */
     app: App;
-    /** Путь к папке ``data`` плагина. */
-    dataDir: string;
     /** Активный экземпляр ядра спеллчекера. */
     spellchecker: SpellcheckerCore;
     /** Колбэк перезапуска live-проверки во всех редакторах. */
     updateLiveCheck: () => void;
+    /** Сохранить `data.json` после изменения словарей. */
+    persist: () => Promise<void>;
 }
 
 /**
@@ -62,7 +62,7 @@ export function handleEditorMenu(
     editor: Editor,
     ctx: ContextMenuContext
 ): void {
-    const word = getWordUnderCursor(editor);
+    const word = getWordAtCursor(editor);
     if (!word) return;
 
     const { rawWord, from, to } = word;
@@ -96,58 +96,20 @@ export function handleEditorMenu(
         })
     );
 
-    // 3. «Пропустить всё «X»» — постоянно (в ignored_words.json).
+    // 3. «Пропустить всё «X»» — постоянно (в data.json).
     menu.addItem(item =>
         item.setTitle(t('menu.skipAll', { word: displayWord })).onClick(async () => {
-            await appendToFile(
-                ctx.app,
-                `${ctx.dataDir}/ignored_words.json`,
-                displayWord,
-                ctx.spellchecker.ignoredWords
-            );
+            ctx.spellchecker.ignoredWords.add(displayWord.toLowerCase());
+            await ctx.persist();
             ctx.updateLiveCheck();
         })
     );
 
-    // 4. «Добавить «X» в словарь» — в user_dictionary.json.
+    // 4. «Добавить «X» в словарь» — в user_dictionary.json (основа+характеристики).
     menu.addItem(item =>
-        item.setTitle(t('menu.addToDictionary', { word: displayWord })).onClick(async () => {
-            await appendToFile(
-                ctx.app,
-                `${ctx.dataDir}/user_dictionary.json`,
-                displayWord,
-                ctx.spellchecker.userDictionary
-            );
-            ctx.updateLiveCheck();
+        item.setTitle(t('menu.addToDictionary', { word: displayWord })).onClick(() => {
+            void addUserWord(ctx, displayWord);
         })
     );
 }
 
-/**
- * Определяет слово под курсором и его границы в тексте.
- *
- * Использует :data:`core.constants.WORD_REGEX`, чтобы границы совпадали
- * с теми, что использует ядро при проверке.
- *
- * :param editor: Редактор Obsidian.
- * :type editor: Editor
- * :returns: Объект ``{rawWord, from, to}`` или ``null``, если слово не найдено.
- * :rtype: { rawWord: string; from: number; to: number } | null
- */
-function getWordUnderCursor(
-    editor: Editor
-): { rawWord: string; from: number; to: number } | null {
-    const offset = editor.posToOffset(editor.getCursor());
-    const text = editor.getValue();
-
-    WORD_REGEX.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = WORD_REGEX.exec(text)) !== null) {
-        const start = match.index;
-        const end = match.index + match[0].length;
-        if (start <= offset && offset <= end) {
-            return { rawWord: match[0], from: start, to: end };
-        }
-    }
-    return null;
-}

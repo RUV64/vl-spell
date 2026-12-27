@@ -37,3 +37,8 @@
 .vl-spell-textarea-mono {
     font-family: var(--font-monospace);
 }
+
+/* Модальное окно выбора формы слова (основа + характеристики). */
+.dictionary-entry-options { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.dictionary-entry-options button { cursor: pointer; text-align: left; }
+
