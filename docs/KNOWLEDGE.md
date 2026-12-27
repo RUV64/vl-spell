@@ -96,9 +96,10 @@ pnpm run deploy         # скопировать в vault (~/Документы/
 ## 5. Данные
 
 - **Словарь Hunspell** (`data/ru_RU.aff` + `data/ru_RU.dic`, ~3.5 МБ) —
-  `pnpm run fetch:dictionary` (LibreOffice/dictionaries). Гит‑игнор; **вшит в
-  `main.js` в сжатом виде** (`pnpm run embed` → `assets/*.gz`, gzip). В релизе
-  отдельных файлов данных нет.
+  `pnpm run fetch:dictionary` (LibreOffice/dictionaries). Исходные файлы —
+  гит‑игнор; **вшит в `main.js` в сжатом виде** (`pnpm run embed` → `assets/*.gz`,
+  gzip). Сжатые `assets/*.gz` **версионируются**. В релизе отдельных файлов
+  данных нет.
 - **`data/morph/`** (~8.6 МБ) — `pnpm run morph:fetch` (wheel `mawo-pymorphy3`:
   `words.dawg`, `paradigms.array`, JSON). `morph:build` проверяет данные и
   генерирует `data/morph/sample.json` (эталон для тестов). Бинарники в git не
@@ -126,11 +127,13 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
 
 ## 7. Решения
 
-- **Словарь Hunspell вшит в `main.js`** в сжатом виде (gzip; `pnpm run embed`):
-  каталог Obsidian принимает только `main.js`/`manifest.json`/`styles.css`, поэтому
-  отдельные файлы данных (`ru_RU.aff/.dic`) не публикуются.
-- **Единый `data.json`** — настройки и пользовательские коллекции (словарь,
-  исключения, автозамены) в одном файле плагина; создаётся при первом запуске.
+- **Словарь Hunspell вшит в `main.js`** в сжатом виде (gzip; `pnpm run embed`,
+  сжатые `assets/*.gz` **версионируются**): каталог Obsidian принимает только
+  `main.js`/`manifest.json`/`styles.css`, поэтому отдельные файлы данных
+  (`ru_RU.aff/.dic`) не публикуются.
+- **Единый `data.json`** (рядом с `main.js`) — настройки и пользовательские
+  коллекции (словарь, исключения, автозамены) в одном файле плагина; создаётся
+  при первом запуске.
 - **Совместимость не поддерживаем**: `minAppVersion` 1.13.0 (декларативные настройки).
 - **Prediction‑DAWG `mawo-pymorphy3` не используется** — нестандартный 8‑байтовый
   формат; предсказание неизвестных слов — эвристика по словарю (перенос парадигмы

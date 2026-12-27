@@ -10,7 +10,7 @@
     "deploy": "node scripts/deploy.mjs",
     "embed": "node scripts/embed-dictionaries.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "esbuild tests/*.test.ts --bundle --platform=node --format=cjs --outdir=.tmp --out-extension:.js=.cjs && node --test .tmp/*.test.cjs",
+    "test": "esbuild tests/*.test.ts --bundle --platform=node --format=cjs --loader:.gz=binary --outdir=.tmp --out-extension:.js=.cjs && node --test .tmp/*.test.cjs",
     "coverage": "node scripts/coverage.mjs",
     "lint": "oxlint .",
     "lint:obsidian": "eslint .",

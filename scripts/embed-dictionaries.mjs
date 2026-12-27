@@ -26,12 +26,24 @@ const FILES = [
 
 /** Сжимает словарь из `data/` в `assets/*.gz`. */
 export function embedDictionaries() {
-	const missing = FILES
-		.map(([src]) => join(root, 'data', src))
-		.filter((path) => !existsSync(path));
-	if (missing.length > 0) {
-		console.error(`[embed] Нет файлов словаря: ${missing.join(', ')}`);
-		console.error('[embed] Сначала выполните: pnpm run fetch:dictionary');
+	const present = FILES.filter(([src]) => existsSync(join(root, 'data', src)));
+
+	// Исходных файлов нет — используем уже сжатые (версионируются в assets/).
+	if (present.length === 0) {
+		const missing = FILES
+			.map(([, out]) => join(assetsDir, out))
+			.filter((path) => !existsSync(path));
+		if (missing.length > 0) {
+			console.error(`[embed] Нет ни data-словаря, ни assets: ${missing.join(', ')}`);
+			console.error('[embed] Выполните: pnpm run fetch:dictionary && pnpm run embed');
+			process.exit(1);
+		}
+		console.log('[embed] data-словарь отсутствует — использую версионированные assets/*.gz');
+		return;
+	}
+
+	if (present.length !== FILES.length) {
+		console.error('[embed] Найден лишь один из файлов словаря — нужны оба (aff и dic)');
 		process.exit(1);
 	}
 
