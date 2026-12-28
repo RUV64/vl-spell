@@ -15,7 +15,7 @@
   `obsidian-plugins/ruspellob`; см. §9).
 - **id / имя:** `vl-spell` / «VL Spell»
 - **Версия:** `manifest.json` (**2.4.0**); minAppVersion **1.13.0**
-- **Тесты:** 66 (ядро без Obsidian)
+- **Тесты:** 91 (ядро без Obsidian)
 
 ## 2. Команды
 
@@ -35,6 +35,7 @@ pnpm run morph:fetch        # скачать морфологию → data/morph
 pnpm run morph:build        # валидировать морфологию, собрать sample.json (dawg-python)
 pnpm run morph:pack         # упаковать data/morph → release/morph.zip (ассет GitHub)
 pnpm run release:notes 2.0.0  # тело релиза из CHANGELOG
+pnpm run submission:check  # готовность к заявке в Community Plugins
 pnpm run deploy         # скопировать в vault (~/Документы/vline)
 ```
 
@@ -161,8 +162,9 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
 - **Слой B** (контекстный теггер) — отложен «по требованию».
 - Расширение грамматики (согласование в сложных случаях, пунктуация оборотов),
   правила‑исключения по контексту.
-- Публикация релиза: локально собран **2.0.0** (папка + zip); теги/remote — по мере
-  необходимости.
+- Публикация в каталоге Obsidian: всё готово для заявки через developer dashboard
+  (`community.obsidian.md`), см. `docs/community-plugins-submission.md`; релиз **2.4.0**
+  опубликован на GitHub (`RUV64/vl-spell`).
 
 ## 9. История
 
@@ -184,6 +186,7 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
 | 2026‑12‑27 | **Релиз 2.3.2.** Грамматические замены сохраняют регистр слова (`matchCase` вынесен в `core/morphology/case.ts`). |
 | 2026‑12‑27 | **Релиз 2.3.3.** Не подчёркиваем грамматику без замены; фикс ложного срабатывания при омонимии рода/падежа; авто-включение live-грамматики на первом запуске при наличии морфологии. |
 | 2026‑12‑27 | **Релиз 2.4.0.** Частотное ранжирование подсказок (топ‑20k, CC BY-SA); проверка раскладки клавиатуры (лат↔кир); фикс ложного «это» в грамматике. |
+| 2026‑12‑28 | **Подготовка заявки в Community Plugins** по образцу `rutypograph-ob`: `scripts/validate-submission.mjs` (`pnpm run submission:check`), чек-лист в `docs/community-plugins-submission.md`, проверки в CI/release, уточнение `manifest.json`/`README.md`. |
 
 ## 10. Лицензии
 

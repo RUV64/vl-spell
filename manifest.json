@@ -5,6 +5,5 @@
   "minAppVersion": "1.13.0",
   "description": "Офлайн-проверка орфографии и грамматики русского языка (Hunspell + морфология).",
   "author": "Yuri Rodionov",
-  "authorUrl": "",
   "isDesktopOnly": false
 }

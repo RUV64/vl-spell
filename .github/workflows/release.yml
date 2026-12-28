@@ -41,6 +41,12 @@ jobs:
       - name: Lint (oxlint)
         run: pnpm run lint
 
+      - name: Lint (Obsidian review rules)
+        run: pnpm run lint:obsidian
+
+      - name: Type check
+        run: pnpm run typecheck
+
       - name: Test
         run: pnpm test
 
@@ -55,6 +61,9 @@ jobs:
 
       - name: Generate release notes
         run: pnpm run release:notes ${{ github.ref_name }}
+
+      - name: Validate submission prerequisites
+        run: pnpm run submission:check
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
@@ -71,7 +80,8 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
           body_path: release/notes.md
-          # Только поддерживаемые Obsidian файлы + архив морфологии (ассет).
+          # Поддерживаемые Obsidian файлы + morph.zip: архив морфологии
+          # скачивается кнопкой в настройках плагина (функциональный ассет).
           fail_on_unmatched_files: true
           files: |
             release/vl-spell-v.${{ github.ref_name }}/vl-spell/main.js
