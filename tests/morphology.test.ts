@@ -217,6 +217,9 @@ test("грамматика: корректные предложения без �
         "Я знаю, что он придёт.",
         "Он пришёл, а она ушла.",
         "Работа была быстрой.",
+        "Мальчик, читающий книгу, сидел.",
+        "Стоящий на углу дом старый.",
+        "Он человек известный.",
     ]) {
         assert.deepEqual(checkGrammar(morph, text), [], `ложное срабатывание: "${text}"`);
     }
@@ -381,6 +384,53 @@ test("грамматика: деепричастие-наречие и «не» 
             `ложное срабатывание: "${text}"`,
         );
     }
+});
+
+test("грамматика: причастный оборот после слова обособляется", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Мальчик читающий книгу сидел.");
+    const part = issues.find((i) => i.kind === "punctuation-participle");
+    assert.ok(part, JSON.stringify(issues));
+    assert.deepEqual(part!.replacements, [", читающий книгу, "]);
+});
+
+test("грамматика: причастный оборот в конце предложения", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Витя купил книгу рассказывающую о войне.");
+    const part = issues.find((i) => i.kind === "punctuation-participle");
+    assert.ok(part, JSON.stringify(issues));
+    assert.deepEqual(part!.replacements, [", рассказывающую о войне"]);
+});
+
+test("грамматика: причастный оборот перед союзом", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Он взял книгу написанную вчера и ушёл.");
+    const part = issues.find((i) => i.kind === "punctuation-participle");
+    assert.ok(part, JSON.stringify(issues));
+    assert.deepEqual(part!.replacements, [", написанную вчера, "]);
+});
+
+test("грамматика: причастие не даёт ложных срабатываний", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    for (const text of [
+        "Мальчик, читающий книгу, сидел.",   // уже обособлено
+        "Стоящий на углу дом старый.",        // оборот перед словом
+        "Он человек известный.",              // одиночное причастие-сказуемое
+    ]) {
+        assert.ok(
+            !checkGrammar(morph, text).some((i) => i.kind === "punctuation-participle"),
+            `ложное срабатывание: "${text}"`,
+        );
+    }
+});
+
+test("грамматика: причастие с дополнением не путается с прилагательным", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Мальчик читающий книгу сидел.");
+    assert.ok(
+        !issues.some((i) => i.kind === "agreement-adj-noun"),
+        JSON.stringify(issues),
+    );
 });
 
 test("грамматика: запятая перед «который»", { skip: !hasData }, () => {

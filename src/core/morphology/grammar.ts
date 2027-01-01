@@ -37,7 +37,8 @@ export type GrammarKind =
     | 'punctuation'
     | 'punctuation-introductory'
     | 'punctuation-gerund'
-    | 'punctuation-homogeneous';
+    | 'punctuation-homogeneous'
+    | 'punctuation-participle';
 
 /** Найденная проблема. */
 export interface GrammarIssue {
@@ -131,14 +132,17 @@ function checkAdjNoun(morph: MorphAnalyzer, text: string, tokens: Token[]): Gram
     const words = tokens.filter((t) => t.isWord);
 
     for (let i = 0; i < words.length; i++) {
+        // Учитываем только полные прилагательные: причастия обособляются
+        // отдельным правилом (`punctuation-participle`), иначе «читающий книгу»
+        // ошибочно согласовывалось бы с «книгу».
         const adjParses = parsesOf(morph, words[i].text);
-        if (!hasPos(adjParses, 'ADJF') && !hasPos(adjParses, 'PRTF')) continue;
+        if (!hasPos(adjParses, 'ADJF')) continue;
 
         const adjectives: Token[] = [words[i]];
         let j = i + 1;
         while (j < words.length && adjacent(words[j - 1], words[j], text)) {
             const p = parsesOf(morph, words[j].text);
-            if (hasPos(p, 'ADJF') || hasPos(p, 'PRTF')) {
+            if (hasPos(p, 'ADJF')) {
                 adjectives.push(words[j]);
                 j++;
                 continue;
@@ -152,7 +156,7 @@ function checkAdjNoun(morph: MorphAnalyzer, text: string, tokens: Token[]): Gram
         if (!nounParses.length) continue;
 
         for (const adjToken of adjectives) {
-            const adjP = parsesOf(morph, adjToken.text).filter((p) => p.tag.pos === 'ADJF' || p.tag.pos === 'PRTF');
+            const adjP = parsesOf(morph, adjToken.text).filter((p) => p.tag.pos === 'ADJF');
             const ok = adjP.some((a) => nounParses.some((n) => agrees(a, n)));
             if (ok) continue;
 
@@ -501,6 +505,12 @@ function nextMeaningfulIndex(tokens: Token[], i: number): number {
     return -1;
 }
 
+/** Индекс последнего не-пробельного токена (или -1). */
+function lastMeaningfulIndex(tokens: Token[]): number {
+    for (let k = tokens.length - 1; k >= 0; k--) if (!tokens[k].isSpace) return k;
+    return -1;
+}
+
 /** Только пробелы/табуляции между токенами (без переноса строки). */
 function spaceGap(text: string, a: Token, b: Token): boolean {
     return /^[ \t]+$/.test(text.slice(a.to, b.from));
@@ -669,6 +679,107 @@ function checkGerund(morph: MorphAnalyzer, text: string, tokens: Token[]): Gramm
     return issues;
 }
 
+// ─── Пунктуация: обособление причастного оборота ────────────────────
+
+/**
+ * Индекс существительного, к которому относится причастие (позади него),
+ * пропуская согласованные прилагательные. -1, если существительного нет.
+ */
+function participleNounIndex(morph: MorphAnalyzer, tokens: Token[], text: string, partIndex: number): number {
+    let cur = partIndex;
+    let k = prevMeaningfulIndex(tokens, cur);
+    let guard = 0;
+    while (k >= 0 && guard++ < 5) {
+        const tk = tokens[k];
+        if (!spaceGap(text, tk, tokens[cur])) return -1;
+        if (!tk.isWord) return -1;
+        const p = parsesOf(morph, tk.text);
+        if (hasPos(p, 'NOUN')) return k;
+        if (hasPos(p, 'ADJF')) { cur = k; k = prevMeaningfulIndex(tokens, k); continue; }
+        return -1;
+    }
+    return -1;
+}
+
+/** Граница причастного оборота после причастия: сказуемое, пунктуация или конец. */
+function participleBoundary(
+    morph: MorphAnalyzer,
+    tokens: Token[],
+    partIndex: number,
+): { index: number; kind: 'verb' | 'punct' | 'end'; text: string } {
+    for (let k = partIndex + 1; k < tokens.length; k++) {
+        const tk = tokens[k];
+        if (tk.isSpace) continue;
+        if (!tk.isWord) return { index: k, kind: 'punct', text: tk.text };
+        if (hasPos(parsesOf(morph, tk.text), 'VERB')) return { index: k, kind: 'verb', text: tk.text };
+    }
+    return { index: tokens.length, kind: 'end', text: '' };
+}
+
+/**
+ * Обособление причастного оборота после определяемого слова.
+ *
+ * «Мальчик читающий книгу сидел» → «Мальчик, читающий книгу, сидел».
+ * Оборот перед существительным (``стоящий на углу дом``) не трогается; как и
+ * одиночное причастие-сказуемое без зависимых слов (``человек известный``).
+ */
+function checkParticiple(morph: MorphAnalyzer, text: string, tokens: Token[]): GrammarIssue[] {
+    const issues: GrammarIssue[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (!token.isWord) continue;
+
+        const partParses = parsesOf(morph, token.text).filter((p) => p.tag.pos === 'PRTF');
+        if (!partParses.length) continue;
+
+        // Определяемое слово — позади (постпозиция) и согласовано.
+        const nounIdx = participleNounIndex(morph, tokens, text, i);
+        if (nounIdx < 0) continue;
+        const nounParses = parsesOf(morph, tokens[nounIdx].text).filter((p) => p.tag.pos === 'NOUN');
+        if (!nounParses.some((n) => partParses.some((a) => agrees(a, n)))) continue;
+
+        // У оборота должны быть зависимые слова.
+        const boundary = participleBoundary(morph, tokens, i);
+        let endIdx = boundary.kind === 'end'
+            ? lastMeaningfulIndex(tokens)
+            : prevMeaningfulIndex(tokens, boundary.index);
+        // Не включаем конечные союзы: «… написанную вчера и ушёл» → запятая
+        // ставится после «вчера», а не после «и».
+        while (endIdx > i && hasPos(parsesOf(morph, tokens[endIdx].text), 'CONJ')) {
+            endIdx = prevMeaningfulIndex(tokens, endIdx);
+        }
+        if (endIdx <= i) continue;
+
+        const prevC = prevMeaningfulIndex(tokens, i);
+        if (prevC < 0) continue;
+        const prevIsComma = tokens[prevC].text === ',';
+
+        let closeNeeded = false;
+        if (boundary.kind === 'verb') {
+            closeNeeded = true;
+        } else if (boundary.kind === 'punct') {
+            // Запятая уже закрывает оборот; другая пунктуация заменяет запятую.
+            if (tokens[boundary.index].text === ',' && prevIsComma) continue;
+            closeNeeded = false;
+        }
+        const openNeeded = !prevIsComma;
+        if (!openNeeded && !closeNeeded) continue;
+        if (openNeeded && !spaceGap(text, tokens[prevC], token)) continue;
+
+        const phraseText = text.slice(token.from, tokens[endIdx].to);
+        issues.push({
+            from: openNeeded ? tokens[prevC].to : token.from,
+            to: tokens[endIdx].to,
+            kind: 'punctuation-participle',
+            messageKey: 'grammar.participle',
+            params: { word: token.text },
+            word: token.text,
+            replacements: [(openNeeded ? ', ' : '') + phraseText + (closeNeeded ? ', ' : '')],
+        });
+    }
+    return issues;
+}
+
 /** Запускает все грамматические проверки и возвращает проблемы по порядку. */
 export function checkGrammar(
     morph: MorphAnalyzer,
@@ -686,6 +797,7 @@ export function checkGrammar(
         ...checkIntroductory(tokens, text),
         ...checkGerund(morph, text, tokens),
         ...checkHomogeneous(morph, tokens, text),
+        ...checkParticiple(morph, text, tokens),
     ];
     // Убираем наложения (одна и та же позиция — одно сообщение).
     const seen = new Set<string>();

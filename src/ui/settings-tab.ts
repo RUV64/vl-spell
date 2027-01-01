@@ -200,6 +200,18 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                         }));
                 },
             },
+            {
+                name: t('settings.grammarRule.participle.name'),
+                desc: t('settings.grammarRule.participle.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.grammarRules['punctuation-participle'])
+                        .onChange((value) => {
+                            this.plugin.settings.grammarRules['punctuation-participle'] = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
+                        }));
+                },
+            },
 
             // ─── Проверки оформления ────────────────────────────────────
             {
