@@ -20,6 +20,7 @@ import type { Action, Diagnostic, LintSource } from "@codemirror/lint";
 import { StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { SpellcheckerCore } from "../core/spellchecker-core";
+import { ignoredRanges, maskIgnoredRegions, type IgnoredRange } from "../core/mask";
 import { collectLintItems } from "./lint-items";
 import { t } from "../i18n";
 
@@ -55,6 +56,8 @@ export class LinterController {
         private getLiveCheck: () => boolean,
         /** Геттер грамматических диагностик (warning) — может отсутствовать. */
         private getGrammar: (text: string) => Array<{ from: number; to: number; message: string; replacement?: string }> = () => [],
+        /** Геттер диагностик оформления (warning) по сырому тексту и диапазонам. */
+        private getStyle: (text: string, ranges: ReadonlyArray<IgnoredRange>) => Array<{ from: number; to: number; message: string; replacement?: string }> = () => [],
     ) {}
 
     /**
@@ -113,9 +116,18 @@ export class LinterController {
      */
     private lint(view: EditorView): Diagnostic[] {
         if (!this.getLiveCheck()) return [];
-        const text = view.state.doc.toString();
+        // Маскируем код, ссылки и frontmatter: их слова не проверяем.
+        // Замена сохраняет длину, поэтому позиции диагностик валидны.
+        const raw = view.state.doc.toString();
+        const ranges = ignoredRanges(raw);
+        const masked = maskIgnoredRegions(raw);
 
-        const items = collectLintItems(this.getSpellchecker().checkTextFast(text), this.getGrammar(text));
+        const items = collectLintItems(
+            this.getSpellchecker().checkTextFast(masked),
+            this.getGrammar(masked),
+            // Оформление (пробелы/регистр) считаем по сырому тексту.
+            this.getStyle(raw, ranges),
+        );
 
         return items.map((item) => {
             const diagnostic: Diagnostic = {

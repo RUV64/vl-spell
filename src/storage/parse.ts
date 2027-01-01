@@ -6,7 +6,7 @@
  * `normalize*` принимают уже разобранное значение (из `data.json`),
  * `parse*` — строку JSON (совместимость со старым форматом файлов).
  */
-import type { AutoReplacement, UserDictionaryEntry } from '../types';
+import type { AutoReplacement, PersistedCollections, UserDictionaryEntry } from '../types';
 import { normalizeForLookup } from '../core/tokenizer';
 
 /** Нормализует слово: снимает невидимые символы, приводит к нижнему регистру. */
@@ -70,6 +70,48 @@ export function normalizeAutoReplacements(value: unknown): AutoReplacement[] {
         if (pattern && replacement) out.push({ pattern, replacement });
     }
     return out;
+}
+
+/**
+ * Объединяет пользовательские коллекции (импорт): при конфликте побеждает
+ * базовая (уже установленная) запись. Дедупликация — по слову+основе,
+ * слову и шаблону автозамены соответственно.
+ */
+export function mergeCollections(
+    base: PersistedCollections,
+    incoming: PersistedCollections,
+): PersistedCollections {
+    const entryKey = (e: UserDictionaryEntry): string =>
+        `${e.word}\u0000${(e.lemma ?? '').toLowerCase()}`;
+
+    const entrySeen = new Set(base.userDictionary.map(entryKey));
+    const userDictionary = [...base.userDictionary];
+    for (const entry of incoming.userDictionary) {
+        const key = entryKey(entry);
+        if (entrySeen.has(key)) continue;
+        entrySeen.add(key);
+        userDictionary.push(entry);
+    }
+
+    const wordSeen = new Set(base.ignoredWords.map((w) => w.toLowerCase()));
+    const ignoredWords = [...base.ignoredWords];
+    for (const word of incoming.ignoredWords) {
+        const key = word.toLowerCase();
+        if (wordSeen.has(key)) continue;
+        wordSeen.add(key);
+        ignoredWords.push(word);
+    }
+
+    const patternSeen = new Set(base.autoReplacements.map((r) => r.pattern.toLowerCase()));
+    const autoReplacements = [...base.autoReplacements];
+    for (const rule of incoming.autoReplacements) {
+        const key = rule.pattern.toLowerCase();
+        if (patternSeen.has(key)) continue;
+        patternSeen.add(key);
+        autoReplacements.push(rule);
+    }
+
+    return { userDictionary, ignoredWords, autoReplacements };
 }
 
 // ─── Совместимость: разбор строк JSON (старый формат отдельных файлов) ───

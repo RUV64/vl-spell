@@ -16,10 +16,15 @@ import {
     CASE_GRAMMEMES,
     COMMA_CONJUNCTIONS,
     GENDER_GRAMMEMES,
+    GERUND_STOPWORDS,
     GRAMMAR_TOKEN_RE,
+    INTRODUCTORY_WORDS,
+    INTRODUCTORY_WORDS_MID,
     MULTIWORD_CONJUNCTIONS,
     NUMERAL_WORDS,
+    PREPOSITION_CASE,
     UNKNOWN_POS,
+    WORD_TOKEN_RE,
 } from './constants';
 import { matchCase } from './case';
 
@@ -27,8 +32,12 @@ import { matchCase } from './case';
 export type GrammarKind =
     | 'agreement-adj-noun'
     | 'agreement-num-noun'
+    | 'agreement-prep-noun'
     | 'agreement-subject-predicate'
-    | 'punctuation';
+    | 'punctuation'
+    | 'punctuation-introductory'
+    | 'punctuation-gerund'
+    | 'punctuation-homogeneous';
 
 /** Найденная проблема. */
 export interface GrammarIssue {
@@ -63,7 +72,7 @@ function tokenize(text: string): Token[] {
             text: t,
             from,
             to: from + t.length,
-            isWord: /^[A-Za-zА-Яа-яЁё0-9\u00AD-]+$/.test(t),
+            isWord: WORD_TOKEN_RE.test(t),
             isSpace: /^[ \t]+$/.test(t),
         });
     }
@@ -241,6 +250,106 @@ function checkNumeralNoun(morph: MorphAnalyzer, text: string, tokens: Token[]): 
     return issues;
 }
 
+// ─── Предлог ↔ существительное (управление падежом) ─────────────────
+
+/** Склоняет существительное в требуемый падеж, сохраняя число (и род). */
+function inflectToCase(morph: MorphAnalyzer, noun: Parse, requiredCase: string): Parse | null {
+    const required = new Set<string>([requiredCase]);
+    const g = noun.tag.grammemes;
+    if (g.has('plur')) required.add('plur');
+    else if (g.has('sing')) {
+        required.add('sing');
+        const gender = GENDER_GRAMMEMES.find((x) => g.has(x));
+        if (gender) required.add(gender);
+    }
+    return morph.inflect(noun, required);
+}
+
+/** Склеивает замены, сохраняя исходные промежутки между словами. */
+function joinWithGaps(text: string, tokens: Token[], replacements: string[]): string {
+    let out = replacements[0];
+    for (let k = 1; k < tokens.length; k++) {
+        out += text.slice(tokens[k - 1].to, tokens[k].from) + replacements[k];
+    }
+    return out;
+}
+
+/**
+ * Падеж существительного (с прилагательными) после предлога.
+ *
+ * Ловит «без красивый дом» → «без красивого дома», «к новый дом» →
+ * «к новому дому». Учитываются только однозначные предлоги
+ * (:data:`constants.PREPOSITION_CASE`), а неизменяемые слова и местоимения
+ * пропускаются — поэтому ложные срабатывания редки.
+ */
+function checkPrepositionCase(morph: MorphAnalyzer, text: string, tokens: Token[]): GrammarIssue[] {
+    const issues: GrammarIssue[] = [];
+    const words = tokens.filter((t) => t.isWord);
+
+    for (let i = 0; i + 1 < words.length; i++) {
+        const prepToken = words[i];
+        const required = PREPOSITION_CASE[prepToken.text.toLowerCase()];
+        if (required === undefined) continue;
+        if (!hasPos(parsesOf(morph, prepToken.text), 'PREP')) continue;
+        if (!adjacent(prepToken, words[i + 1], text)) continue;
+
+        // Собираем «прилагательное* существительное», идущее сразу за предлогом.
+        const modifiers: Token[] = [];
+        let j = i + 1;
+        while (j < words.length) {
+            if (j > i + 1 && !adjacent(words[j - 1], words[j], text)) {
+                j = words.length; // разрыв (запятая/перенос) — именной группы нет
+                break;
+            }
+            const p = parsesOf(morph, words[j].text);
+            if (hasPos(p, 'NOUN')) break;
+            if (hasPos(p, 'ADJF') || hasPos(p, 'PRTF')) {
+                modifiers.push(words[j]);
+                j++;
+                continue;
+            }
+            j = words.length; // не именная группа — выходим
+            break;
+        }
+        if (j >= words.length) continue;
+
+        const nounToken = words[j];
+        const nounParses = parsesOf(morph, nounToken.text).filter((p) => p.tag.pos === 'NOUN');
+        // Склоняемые формы: у неизменяемых слов падежа в теге нет.
+        const cased = nounParses.filter((p) => CASE_GRAMMEMES.some((c) => p.tag.grammemes.has(c)));
+        if (!cased.length) continue;
+        // Падеж уже подходит предлогу.
+        if (cased.some((p) => p.tag.grammemes.has(required))) continue;
+
+        const newNoun = inflectToCase(morph, cased[0], required);
+        if (!newNoun || newNoun.word === nounToken.text) continue;
+
+        const phrase = [...modifiers, nounToken];
+        const requiredAdj = agreeGrammemes(newNoun);
+        const replacements = phrase.map((token, idx) => {
+            if (idx === phrase.length - 1) return matchCase(token.text, newNoun.word);
+            const forms = parsesOf(morph, token.text)
+                .filter((p) => p.tag.pos === 'ADJF' || p.tag.pos === 'PRTF')
+                .map((a) => morph.inflect(a, requiredAdj)?.word)
+                .filter((w): w is string => Boolean(w) && w !== token.text);
+            return forms.length ? matchCase(token.text, forms[0]) : token.text;
+        });
+        const expected = joinWithGaps(text, phrase, replacements);
+        const fragment = text.slice(phrase[0].from, nounToken.to);
+
+        issues.push({
+            from: phrase[0].from,
+            to: nounToken.to,
+            kind: 'agreement-prep-noun',
+            messageKey: 'grammar.prepNoun',
+            params: { prep: prepToken.text, word: fragment, expected },
+            word: fragment,
+            replacements: [expected],
+        });
+    }
+    return issues;
+}
+
 // ─── Сказуемое ↔ подлежащее ─────────────────────────────────────────
 
 /** Согласуется ли сказуемое (прош. время) с подлежащим. */
@@ -378,6 +487,188 @@ function checkCommaBeforeConjunction(morph: MorphAnalyzer, tokens: Token[]): Gra
     return issues;
 }
 
+// ─── Пунктуация: запятая после вводного слова ───────────────────────
+
+/** Индекс предыдущего не-пробельного токена (или -1). */
+function prevMeaningfulIndex(tokens: Token[], i: number): number {
+    for (let k = i - 1; k >= 0; k--) if (!tokens[k].isSpace) return k;
+    return -1;
+}
+
+/** Индекс следующего не-пробельного токена (или -1). */
+function nextMeaningfulIndex(tokens: Token[], i: number): number {
+    for (let k = i + 1; k < tokens.length; k++) if (!tokens[k].isSpace) return k;
+    return -1;
+}
+
+/** Только пробелы/табуляции между токенами (без переноса строки). */
+function spaceGap(text: string, a: Token, b: Token): boolean {
+    return /^[ \t]+$/.test(text.slice(a.to, b.from));
+}
+
+/** Является ли токен началом предложения (нет предыдущего токена или ``.!?…``). */
+function atSentenceStart(tokens: Token[], i: number): boolean {
+    const p = prevMeaningfulIndex(tokens, i);
+    if (p < 0) return true;
+    return /[.!?…]/.test(tokens[p].text);
+}
+
+/** Проблема «вводное слово без запятой». */
+function introIssue(from: number, to: number, word: string, replacement: string): GrammarIssue {
+    return {
+        from,
+        to,
+        kind: 'punctuation-introductory',
+        messageKey: 'grammar.introductory',
+        params: { word },
+        word,
+        replacements: [replacement],
+    };
+}
+
+/**
+ * Запятые вокруг вводного слова: в начале предложения — после слова
+ * («Итак, …»), в середине — с двух сторон («Он, кстати, ушёл»).
+ *
+ * Учитываются только однозначно вводные слова — это исключает ложные
+ * срабатывания на союзах и наречиях.
+ */
+function checkIntroductory(tokens: Token[], text: string): GrammarIssue[] {
+    const issues: GrammarIssue[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (!token.isWord) continue;
+        const lower = token.text.toLowerCase();
+
+        if (atSentenceStart(tokens, i)) {
+            if (!INTRODUCTORY_WORDS.has(lower)) continue;
+            const next = nextMeaningfulIndex(tokens, i);
+            if (next < 0 || !tokens[next].isWord) continue; // уже запятая/тире/конец
+            if (!spaceGap(text, token, tokens[next])) continue;
+            issues.push(introIssue(token.to, tokens[next].from, token.text, ', '));
+            continue;
+        }
+
+        if (!INTRODUCTORY_WORDS_MID.has(lower)) continue;
+        const mid = midIntroIssue(tokens, text, i);
+        if (mid) issues.push(mid);
+    }
+    return issues;
+}
+
+/** Проблема для вводного слова в середине фразы (одна или две запятые). */
+function midIntroIssue(tokens: Token[], text: string, i: number): GrammarIssue | null {
+    const token = tokens[i];
+    const p = prevMeaningfulIndex(tokens, i);
+    const n = nextMeaningfulIndex(tokens, i);
+    if (p < 0 || n < 0) return null;
+
+    const prevIsComma = tokens[p].text === ',';
+    const nextIsComma = tokens[n].text === ',';
+    if (prevIsComma && nextIsComma) return null; // уже выделено
+
+    const prevWord = prevIsComma ? prevMeaningfulIndex(tokens, p) : p;
+    const nextWord = nextIsComma ? nextMeaningfulIndex(tokens, n) : n;
+    if (prevWord < 0 || nextWord < 0) return null;
+    if (!tokens[prevWord].isWord || !tokens[nextWord].isWord) return null;
+
+    if (!prevIsComma && !spaceGap(text, tokens[prevWord], token)) return null;
+    if (!nextIsComma && !spaceGap(text, token, tokens[nextWord])) return null;
+
+    if (!prevIsComma && !nextIsComma) {
+        return introIssue(
+            tokens[prevWord].to,
+            tokens[nextWord].from,
+            token.text,
+            `, ${token.text}, `,
+        );
+    }
+    if (prevIsComma) {
+        return introIssue(token.to, tokens[nextWord].from, token.text, ', ');
+    }
+    return introIssue(tokens[prevWord].to, token.from, token.text, ', ');
+}
+
+/**
+ * Запятая перед повторяющимся союзом «и» между однородными прилагательными
+ * («и красный и зелёный» → «и красный, и зелёный»).
+ *
+ * Ограничение прилагательными исключает ложные срабатывания на союзах между
+ * частями сложного предложения.
+ */
+function checkHomogeneous(morph: MorphAnalyzer, tokens: Token[], text: string): GrammarIssue[] {
+    const issues: GrammarIssue[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (!token.isWord || token.text.toLowerCase() !== 'и') continue;
+        if (!hasPos(parsesOf(morph, token.text), 'CONJ')) continue;
+
+        const w1 = prevMeaningfulIndex(tokens, i);
+        if (w1 < 0 || !tokens[w1].isWord || !spaceGap(text, tokens[w1], token)) continue;
+        if (!hasPos(parsesOf(morph, tokens[w1].text), 'ADJF')) continue;
+
+        const w2 = nextMeaningfulIndex(tokens, i);
+        if (w2 < 0 || !tokens[w2].isWord || !spaceGap(text, token, tokens[w2])) continue;
+        if (!hasPos(parsesOf(morph, tokens[w2].text), 'ADJF')) continue;
+
+        // Перед W1 — снова союз «и» (повтор), без запятой между.
+        const first = prevMeaningfulIndex(tokens, w1);
+        if (first < 0 || !tokens[first].isWord) continue;
+        if (tokens[first].text.toLowerCase() !== 'и') continue;
+        if (!hasPos(parsesOf(morph, tokens[first].text), 'CONJ')) continue;
+        if (!spaceGap(text, tokens[first], tokens[w1])) continue;
+
+        issues.push({
+            from: tokens[w1].to,
+            to: token.from,
+            kind: 'punctuation-homogeneous',
+            messageKey: 'grammar.homogeneous',
+            params: { word: token.text },
+            word: token.text,
+            replacements: [', '],
+        });
+    }
+    return issues;
+}
+
+// ─── Пунктуация: обособление деепричастия ───────────────────────────
+
+/**
+ * Запятая перед деепричастием/деепричастным оборотом («Он шёл, напевая»).
+ *
+ * Пропускаются деепричастия-наречия и деепричастия-предлоги
+ * (:data:`constants.GERUND_STOPWORDS`) и обороты с «не» («не спеша»).
+ */
+function checkGerund(morph: MorphAnalyzer, text: string, tokens: Token[]): GrammarIssue[] {
+    const issues: GrammarIssue[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (!token.isWord) continue;
+
+        const lower = token.text.toLowerCase();
+        if (GERUND_STOPWORDS.has(lower)) continue;
+        if (!hasPos(parsesOf(morph, token.text), 'GRND')) continue;
+
+        const prev = prevMeaningfulIndex(tokens, i);
+        if (prev < 0) continue; // начало предложения — оборот уже отделён
+        const prevToken = tokens[prev];
+        if (!prevToken.isWord) continue; // запятая/тире/скобка — уже отделено
+        if (prevToken.text.toLowerCase() === 'не') continue; // «не спеша»
+        if (!spaceGap(text, prevToken, token)) continue; // перенос строки
+
+        issues.push({
+            from: prevToken.to,
+            to: token.from,
+            kind: 'punctuation-gerund',
+            messageKey: 'grammar.gerund',
+            params: { word: token.text },
+            word: token.text,
+            replacements: [', '],
+        });
+    }
+    return issues;
+}
+
 /** Запускает все грамматические проверки и возвращает проблемы по порядку. */
 export function checkGrammar(
     morph: MorphAnalyzer,
@@ -389,8 +680,12 @@ export function checkGrammar(
     const issues = [
         ...checkAdjNoun(morph, text, tokens),
         ...checkNumeralNoun(morph, text, tokens),
+        ...checkPrepositionCase(morph, text, tokens),
         ...checkSubjectPredicate(morph, tokens),
         ...checkCommaBeforeConjunction(morph, tokens),
+        ...checkIntroductory(tokens, text),
+        ...checkGerund(morph, text, tokens),
+        ...checkHomogeneous(morph, tokens, text),
     ];
     // Убираем наложения (одна и та же позиция — одно сообщение).
     const seen = new Set<string>();

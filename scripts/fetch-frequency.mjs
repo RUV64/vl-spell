@@ -8,6 +8,9 @@
  * убывания частоты, сжимаем gzip в `assets/ru_freq.txt.gz` (версионируется в git;
  * сборка читает готовый ассет, сеть на сборке не нужна).
  *
+ * Чем больше список, тем точнее ранжирование подсказок: редкие слова получают
+ * заметный штраф, частотные — нулевой. Источник содержит до 50k строк.
+ *
  * Запуск:
  *   node scripts/fetch-frequency.mjs
  */
@@ -18,7 +21,7 @@ import { gzipSync } from 'fflate';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = 'https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_50k.txt';
-const TOP = 20000;
+const TOP = 50000;
 
 /** Скачивает и сохраняет `assets/ru_freq.txt.gz`. */
 export async function fetchFrequency() {

@@ -1,36 +1,28 @@
 /**
- * Команда массовой проверки заметок.
+ * Команды массовой проверки заметок.
  *
  * .. module:: commands.check_all_nested
- *    :synopsis: Проверка текущей заметки и всех заметок в её папке/подпапках.
+ *    :synopsis: Проверка текущей заметки с её папкой или всего хранилища.
  *
  * Алгоритм:
  *
- * 1. Собирает целевые ``.md``-файлы (текущий + вложенные).
+ * 1. Собирает целевые ``.md``-файлы.
  * 2. Для каждого файла применяет 100%-уверенные автоисправления
- *    (:meth:`core.spellchecker_core.SpellcheckerCore.getAutoFixes`).
+ *    (:meth:`commands.runCheck` → `proseAutoFixes`).
  * 3. Пересчитывает оставшиеся ошибки и формирует отчёт.
  * 4. Создаёт заметку-отчёт ``Spellcheck_Report_<timestamp>.md`` при наличии проблем.
+ *
+ * Код, ссылки и frontmatter не проверяются (маскируются).
  */
 
-import { Notice } from "obsidian";
+import { Notice, TFile } from "obsidian";
 import type SpellcheckerPlugin from "../main";
 import { t } from "../i18n";
 
-/**
- * Выполняет массовую проверку текущей заметки и вложенных заметок.
- *
- * :param plugin: Экземпляр плагина спеллчекера.
- * :type plugin: SpellcheckerPlugin
- * :returns: Promise без значения.
- * :rtype: Promise<void>
- */
+/** Проверка текущей заметки и всех заметок в её папке/подпапках. */
 export async function checkAllNestedNotes(plugin: SpellcheckerPlugin): Promise<void> {
-    await plugin.ensureDictionariesLoaded();
-    if (!plugin.spellchecker.isDictionaryReady()) {
-        new Notice(t('notices.dictionaryLoading'));
-        return;
-    }
+    if (!(await prepare(plugin))) return;
+
     const activeFile = plugin.app.workspace.getActiveFile();
     if (!activeFile) {
         new Notice(t('notices.noActiveNote'));
@@ -38,10 +30,8 @@ export async function checkAllNestedNotes(plugin: SpellcheckerPlugin): Promise<v
     }
 
     const activeDir = activeFile.parent?.path ?? "";
-    const allFiles = plugin.app.vault.getMarkdownFiles();
-
     // Если активный файл в корне — берём все файлы хранилища.
-    const targetFiles = allFiles.filter(f => {
+    const targetFiles = plugin.app.vault.getMarkdownFiles().filter((f) => {
         if (f.path === activeFile.path) return true;
         if (activeDir === "") return true;
         return f.path.startsWith(activeDir + "/");
@@ -53,6 +43,29 @@ export async function checkAllNestedNotes(plugin: SpellcheckerPlugin): Promise<v
         return a.path.localeCompare(b.path);
     });
 
+    await runCheck(plugin, targetFiles);
+}
+
+/** Проверка всех заметок хранилища. */
+export async function checkVaultNotes(plugin: SpellcheckerPlugin): Promise<void> {
+    if (!(await prepare(plugin))) return;
+    const targetFiles = plugin.app.vault.getMarkdownFiles()
+        .sort((a, b) => a.path.localeCompare(b.path));
+    await runCheck(plugin, targetFiles);
+}
+
+/** Готовит словарь: ждёт загрузки и проверяет готовность. */
+async function prepare(plugin: SpellcheckerPlugin): Promise<boolean> {
+    await plugin.ensureDictionariesLoaded();
+    if (!plugin.spellchecker.isDictionaryReady()) {
+        new Notice(t('notices.dictionaryLoading'));
+        return false;
+    }
+    return true;
+}
+
+/** Прогоняет проверку и автоисправления по списку файлов, пишет отчёт. */
+async function runCheck(plugin: SpellcheckerPlugin, targetFiles: TFile[]): Promise<void> {
     new Notice(t('notices.startCheck', { count: targetFiles.length }));
     let checkedCount = 0;
     let errorCount = 0;
@@ -60,10 +73,11 @@ export async function checkAllNestedNotes(plugin: SpellcheckerPlugin): Promise<v
 
     for (const file of targetFiles) {
         const text = await plugin.app.vault.read(file);
-        const errors = plugin.spellchecker.checkText(text);
+        // Проверяем «прозу»: код, ссылки и frontmatter пропускаются.
+        const errors = plugin.checkProseText(text);
 
         if (errors.length > 0) {
-            const autoFixes = plugin.spellchecker.getAutoFixes(text);
+            const autoFixes = plugin.proseAutoFixes(text);
             let newText = text;
 
             if (autoFixes.length > 0) {
@@ -81,7 +95,7 @@ export async function checkAllNestedNotes(plugin: SpellcheckerPlugin): Promise<v
             // Пересчёт по новому тексту — честный остаток ошибок.
             const remaining = newText === text
                 ? errors.length
-                : plugin.spellchecker.checkText(newText).length;
+                : plugin.checkProseText(newText).length;
 
             if (remaining > 0) {
                 report.push(

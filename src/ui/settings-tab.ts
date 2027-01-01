@@ -11,6 +11,8 @@ import { App, PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
 import type SpellcheckerPlugin from '../main';
 import { t, detectLocale, nativeName } from '../i18n';
 import type { AutoReplacement, LanguageSetting } from '../types';
+import type { TextIssueId } from '../core/text-checks';
+import { exportDictionaries, importDictionaries } from '../commands/dictionary-io';
 
 export class SpellcheckerSettingTab extends PluginSettingTab {
     constructor(app: App, private readonly plugin: SpellcheckerPlugin) {
@@ -20,6 +22,20 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
     /** Декларативное описание настроек (Obsidian ≥ 1.13). */
     getSettingDefinitions(): SettingDefinitionItem[] {
         const dataFile = this.plugin.dataFile;
+
+        /** Декларация тумблера проверки оформления по её id. */
+        const styleToggle = (id: TextIssueId, nameKey: string, descKey: string): SettingDefinitionItem => ({
+            name: t(nameKey),
+            desc: t(descKey),
+            render: (setting) => {
+                setting.addToggle((toggle) => toggle
+                    .setValue(this.plugin.settings.styleRules[id])
+                    .onChange((value) => {
+                        this.plugin.settings.styleRules[id] = value;
+                        void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
+                    }));
+            },
+        });
 
         return [
             {
@@ -113,6 +129,18 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                 },
             },
             {
+                name: t('settings.grammarRule.prepNoun.name'),
+                desc: t('settings.grammarRule.prepNoun.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.grammarRules['agreement-prep-noun'])
+                        .onChange((value) => {
+                            this.plugin.settings.grammarRules['agreement-prep-noun'] = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
+                        }));
+                },
+            },
+            {
                 name: t('settings.grammarRule.subjectPredicate.name'),
                 desc: t('settings.grammarRule.subjectPredicate.desc'),
                 render: (setting) => {
@@ -136,6 +164,54 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                         }));
                 },
             },
+            {
+                name: t('settings.grammarRule.introductory.name'),
+                desc: t('settings.grammarRule.introductory.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.grammarRules['punctuation-introductory'])
+                        .onChange((value) => {
+                            this.plugin.settings.grammarRules['punctuation-introductory'] = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
+                        }));
+                },
+            },
+            {
+                name: t('settings.grammarRule.gerund.name'),
+                desc: t('settings.grammarRule.gerund.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.grammarRules['punctuation-gerund'])
+                        .onChange((value) => {
+                            this.plugin.settings.grammarRules['punctuation-gerund'] = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
+                        }));
+                },
+            },
+            {
+                name: t('settings.grammarRule.homogeneous.name'),
+                desc: t('settings.grammarRule.homogeneous.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.grammarRules['punctuation-homogeneous'])
+                        .onChange((value) => {
+                            this.plugin.settings.grammarRules['punctuation-homogeneous'] = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
+                        }));
+                },
+            },
+
+            // ─── Проверки оформления ────────────────────────────────────
+            {
+                name: t('settings.style.heading'),
+                render: (setting) => { setting.setHeading(); },
+            },
+            styleToggle('double-space', 'settings.styleRule.doubleSpace.name', 'settings.styleRule.doubleSpace.desc'),
+            styleToggle('space-before-punctuation', 'settings.styleRule.spaceBefore.name', 'settings.styleRule.spaceBefore.desc'),
+            styleToggle('missing-space-after-punctuation', 'settings.styleRule.missingSpaceAfter.name', 'settings.styleRule.missingSpaceAfter.desc'),
+            styleToggle('capitalization', 'settings.styleRule.capitalization.name', 'settings.styleRule.capitalization.desc'),
+            styleToggle('unpaired-bracket', 'settings.styleRule.unpairedBracket.name', 'settings.styleRule.unpairedBracket.desc'),
+
             {
                 name: t('settings.uppercase.name'),
                 desc: t('settings.uppercase.desc'),
@@ -168,6 +244,18 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                         .setValue(this.plugin.settings.checkKeyboardLayout)
                         .onChange((value) => {
                             this.plugin.settings.checkKeyboardLayout = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.reinitAndReload());
+                        }));
+                },
+            },
+            {
+                name: t('settings.yo.name'),
+                desc: t('settings.yo.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.checkYo)
+                        .onChange((value) => {
+                            this.plugin.settings.checkYo = value;
                             void this.plugin.saveSettings().then(() => this.plugin.reinitAndReload());
                         }));
                 },
@@ -230,6 +318,18 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                     status: this.plugin.dictionaryStatusText(),
                 }),
                 render: () => { /* только информация */ },
+            },
+            {
+                name: t('settings.dictionaries.io.name'),
+                desc: t('settings.dictionaries.io.desc'),
+                render: (setting) => {
+                    setting.addButton((button) => button
+                        .setButtonText(t('settings.dictionaries.export'))
+                        .onClick(() => { void exportDictionaries(this.plugin); }));
+                    setting.addButton((button) => button
+                        .setButtonText(t('settings.dictionaries.import'))
+                        .onClick(() => { void importDictionaries(this.plugin).finally(() => this.update()); }));
+                },
             },
         ];
     }

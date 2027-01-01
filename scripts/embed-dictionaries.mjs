@@ -22,6 +22,8 @@ const assetsDir = join(root, 'assets');
 const FILES = [
 	['ru_RU.aff', 'ru_RU.aff.gz'],
 	['ru_RU.dic', 'ru_RU.dic.gz'],
+	['en_US.aff', 'en_US.aff.gz'],
+	['en_US.dic', 'en_US.dic.gz'],
 ];
 
 /** Сжимает словарь из `data/` в `assets/*.gz`. */

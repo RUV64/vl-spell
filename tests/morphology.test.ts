@@ -266,6 +266,123 @@ test("грамматика: цепочка прилагательных", { skip
     assert.ok(issues.some((i) => i.kind === "agreement-adj-noun"));
 });
 
+test("грамматика: падеж после предлога", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "без красивый дом");
+    const prep = issues.find((i) => i.kind === "agreement-prep-noun");
+    assert.ok(prep, JSON.stringify(issues));
+    assert.equal(prep!.replacements[0], "красивого дома");
+});
+
+test("грамматика: предлог + существительное (дательный)", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "к новый дом");
+    const prep = issues.find((i) => i.kind === "agreement-prep-noun");
+    assert.ok(prep, JSON.stringify(issues));
+    assert.equal(prep!.replacements[0], "новому дому");
+});
+
+test("грамматика: предлог не трогает верные формы, местоимения и неизменяемые", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    for (const text of [
+        "около дома", "к дому", "без проблем", "над столом",
+        "между домами", "при школе", "у меня", "для проверок",
+        "из-за угла", "из-под стола", "для дома", "благодаря помощи",
+        "согласно приказу", "вопреки ожиданиям", "мимо дома",
+        "между ними", "перед нами", "над нами", "вместо ответа",
+    ]) {
+        assert.ok(
+            !checkGrammar(morph, text).some((i) => i.kind === "agreement-prep-noun"),
+            `ложное срабатывание: "${text}"`,
+        );
+    }
+});
+
+test("грамматика: предлог не связывает слова через запятую/перенос", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    for (const text of ["без красивый, дом", "без красивый\nдом"]) {
+        assert.ok(
+            !checkGrammar(morph, text).some((i) => i.kind === "agreement-prep-noun"),
+            `ложное срабатывание: ${JSON.stringify(text)}`,
+        );
+    }
+});
+
+test("грамматика: тумблер предлога отключает правило", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "без красивый дом", undefined, { "agreement-prep-noun": false });
+    assert.ok(!issues.some((i) => i.kind === "agreement-prep-noun"), JSON.stringify(issues));
+});
+
+test("грамматика: запятая после вводного слова в начале предложения", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Итак начнём.");
+    const intro = issues.find((i) => i.kind === "punctuation-introductory");
+    assert.ok(intro, JSON.stringify(issues));
+    assert.deepEqual(intro!.replacements, [", "]);
+});
+
+test("грамматика: вводное слово с запятой не трогается", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    for (const text of ["Итак, начнём.", "Сегодня, например, дождь."]) {
+        assert.ok(
+            !checkGrammar(morph, text).some((i) => i.kind === "punctuation-introductory"),
+            `ложное срабатывание: "${text}"`,
+        );
+    }
+});
+
+test("грамматика: вводное слово в середине фразы", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Он кстати ушёл.");
+    const intro = issues.find((i) => i.kind === "punctuation-introductory");
+    assert.ok(intro, JSON.stringify(issues));
+    assert.deepEqual(intro!.replacements, [", кстати, "]);
+
+    // С запятыми с двух сторон — не трогается.
+    assert.ok(
+        !checkGrammar(morph, "Он, кстати, ушёл.").some((i) => i.kind === "punctuation-introductory"),
+    );
+    // Одна запятая уже есть — добавляется вторая.
+    assert.ok(
+        checkGrammar(morph, "Он, кстати ушёл.").some((i) => i.kind === "punctuation-introductory"),
+    );
+});
+
+test("грамматика: однородные прилагательные с повторяющимся «и»", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Флаг и красный и зелёный.");
+    const hom = issues.find((i) => i.kind === "punctuation-homogeneous");
+    assert.ok(hom, JSON.stringify(issues));
+    assert.deepEqual(hom!.replacements, [", "]);
+
+    // Одиночный союз и союз между частями предложения — не трогаются.
+    for (const text of ["Красный и зелёный флаг.", "Он пришёл и она ушла."]) {
+        assert.ok(
+            !checkGrammar(morph, text).some((i) => i.kind === "punctuation-homogeneous"),
+            `ложное срабатывание: "${text}"`,
+        );
+    }
+});
+
+test("грамматика: деепричастие выделяется запятой", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Он шёл напевая песню.");
+    const ger = issues.find((i) => i.kind === "punctuation-gerund");
+    assert.ok(ger, JSON.stringify(issues));
+    assert.deepEqual(ger!.replacements, [", "]);
+});
+
+test("грамматика: деепричастие-наречие и «не» + деепричастие не трогаются", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    for (const text of ["Он читал лёжа.", "Он ушёл не прощаясь.", "Он вошёл, улыбаясь."]) {
+        assert.ok(
+            !checkGrammar(morph, text).some((i) => i.kind === "punctuation-gerund"),
+            `ложное срабатывание: "${text}"`,
+        );
+    }
+});
+
 test("грамматика: запятая перед «который»", { skip: !hasData }, () => {
     const morph = createMorphAnalyzer(loadData());
     const issues = checkGrammar(morph, "Дом который стоит на углу старый.");

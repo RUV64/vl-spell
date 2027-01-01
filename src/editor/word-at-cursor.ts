@@ -6,7 +6,7 @@
  * не расходились.
  */
 import { Editor } from "obsidian";
-import { WORD_REGEX } from "../core/constants";
+import { wordAtOffset } from "../core/tokenizer";
 
 /** Слово под курсором и его границы в сырой строке. */
 export interface CursorWord {
@@ -26,15 +26,6 @@ export interface CursorWord {
 export function getWordAtCursor(editor: Editor): CursorWord | null {
     const offset = editor.posToOffset(editor.getCursor());
     const text = editor.getValue();
-
-    WORD_REGEX.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = WORD_REGEX.exec(text)) !== null) {
-        const start = match.index;
-        const end = start + match[0].length;
-        if (start <= offset && offset <= end) {
-            return { rawWord: match[0], from: start, to: end };
-        }
-    }
-    return null;
+    const found = wordAtOffset(text, offset);
+    return found ? { rawWord: found.word, from: found.from, to: found.to } : null;
 }

@@ -28,8 +28,8 @@ export async function checkCurrentNote(plugin: SpellcheckerPlugin, editor: Edito
         new Notice(t('notices.dictionaryLoading'));
         return;
     }
-    const text = editor.getValue();
-    const errors = plugin.spellchecker.checkText(text);
+    // Проверяем «прозу»: код, ссылки и frontmatter пропускаются.
+    const errors = plugin.checkProseText(editor.getValue());
 
     if (errors.length === 0) {
         new Notice(t('notices.noErrors'));

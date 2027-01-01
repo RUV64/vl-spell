@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { embeddedDictionary } from "../src/storage/embedded";
+import { embeddedDictionary, embeddedEnglishDictionary } from "../src/storage/embedded";
 import { HunspellDictionary } from "../src/core/hunspell";
 import { SpellcheckerCore } from "../src/core/spellchecker-core";
 import { toCyrillicLayout } from "../src/core/keyboard-layout";
@@ -29,4 +29,25 @@ test("раскладка: ядро подчёркивает и предлага�
     assert.equal(core.isWordValid("hello"), true);
     assert.equal(core.isWordValid("here"), true);
     assert.equal(core.checkTextFast("ghbdtn").length, 1);
+});
+
+test("англ. словарь: вшитый словарь распознаёт английские слова", () => {
+    const en = HunspellDictionary.fromContent(embeddedEnglishDictionary());
+    assert.equal(en.has("hello"), true);
+    assert.equal(en.has("dyer"), true); // есть в en_US
+});
+
+test("англ. словарь: слово в латинице перестаёт быть ошибкой раскладки", () => {
+    const { aff, dic } = embeddedDictionary();
+    const core = new SpellcheckerCore(true, false, false, true);
+    core.dictionary = HunspellDictionary.fromContent({ aff, dic });
+    core.dictionaryLoaded = true;
+
+    // «dyer» даёт кириллицей «внук» → без англ. словаря это ошибка раскладки.
+    assert.equal(core.isWordValid("dyer"), false);
+
+    core.englishDictionary = HunspellDictionary.fromContent({ aff: "SET UTF-8", dic: "1\ndyer" });
+    assert.equal(core.isWordValid("dyer"), true);
+    // Настоящая ошибка раскладки не английское слово — остаётся ошибкой.
+    assert.equal(core.isWordValid("ghbdtn"), false);
 });

@@ -23,6 +23,8 @@ import type { MorphAnalyzer } from "./morphology";
 import { expandUserEntry, resolveUserEntry } from "./morphology/user-entry";
 import { hasConfidentEnding } from "./morphology/endings";
 import { reshapeSuggestions } from "./morphology/suggest";
+import { matchCase } from "./morphology/case";
+import { YO_WORDS } from "./yo";
 import {
     hasCyrillic as tokenizerHasCyrillic,
     isNumeric,
@@ -45,6 +47,12 @@ export class SpellcheckerCore {
     /** Флаг готовности основного словаря. */
     public dictionaryLoaded = false;
 
+    /**
+     * Английский словарь Hunspell (необязательно): слова из него — не ошибки
+     * раскладки. ``null``, пока не загружен.
+     */
+    public englishDictionary: HunspellDictionary | null = null;
+
     /** Пользовательский словарь (``user_dictionary.json``). */
     public readonly userDictionary: Set<string> = new Set();
 
@@ -62,6 +70,9 @@ export class SpellcheckerCore {
 
     /** Морфологический анализатор (необязательно; для подсказок и валидации). */
     public morphology: MorphAnalyzer | null = null;
+
+    /** Ё‑фикация: помечать слова из списка как требующие «ё» (по умолчанию выкл.). */
+    public checkYo = false;
 
     /** LRU-кэш подсказок: ключ — нормализованное слово в нижнем регистре. */
     private readonly suggestionsCache = new Map<string, string[]>();
@@ -204,12 +215,18 @@ export class SpellcheckerCore {
         if (this.sessionIgnored.has(lower)) return true;
         if (this.ignoredWords.has(lower)) return true;
         if (this.userDictionary.has(lower)) return true;
+        // Ё‑фикация: слово из списка пишется через «ё».
+        if (this.checkYo && YO_WORDS.has(lower)) return false;
         if (this.dictionary?.has(normalized)) return true;
         // Морфология: признаём слово корректным, если оно есть в OpenCorpora.
         if (this.morphology?.isKnown(normalized)) return true;
 
-        // Чистая латиница: ошибка, только если это неверная раскладка.
-        if (!this.hasCyrillic(normalized)) return !this.isLayoutError(normalized);
+        // Чистая латиница: известное английское слово — корректно; иначе
+        // ошибка только если это похоже на неверную раскладку клавиатуры.
+        if (!this.hasCyrillic(normalized)) {
+            if (this.englishDictionary?.has(normalized)) return true;
+            return !this.isLayoutError(normalized);
+        }
 
         if (!this.checkUppercase && /^[А-ЯЁ]+$/.test(normalized)) return true;
         if (!this.checkWithDigits && /\d/.test(normalized)) return true;
@@ -234,7 +251,16 @@ export class SpellcheckerCore {
 
         const lower = normalized.toLowerCase();
         const cached = this.suggestionsCache.get(lower);
-        if (cached) return cached;
+        if (cached) {
+            // Настоящий LRU: отмечаем запись как «свежеиспользованную».
+            this.suggestionsCache.delete(lower);
+            this.suggestionsCache.set(lower, cached);
+            return cached;
+        }
+
+        // Ё‑фикация: предлагаем форму с «ё».
+        const yo = this.checkYo ? YO_WORDS.get(lower) : undefined;
+        if (yo !== undefined) return this.cache(lower, [matchCase(normalized, yo)]);
 
         // 1. Автозамены (точное совпадение без учёта регистра).
         if (this.useAutoReplacements) {
@@ -371,11 +397,17 @@ export class SpellcheckerCore {
         });
     }
 
-    /** Помещает значение в LRU-кэш подсказок с ограничением размера. */
+    /**
+     * Помещает значение в LRU-кэш подсказок с ограничением размера.
+     *
+     * Сначала удаляем возможную старую запись, затем вытесняем самый давний
+     * элемент (первый в порядке вставки), затем добавляем в конец.
+     */
     private cache(key: string, value: string[]): string[] {
+        this.suggestionsCache.delete(key);
         if (this.suggestionsCache.size >= MAX_CACHE_SIZE) {
-            const first = this.suggestionsCache.keys().next().value;
-            if (first !== undefined) this.suggestionsCache.delete(first);
+            const oldest = this.suggestionsCache.keys().next().value;
+            if (oldest !== undefined) this.suggestionsCache.delete(oldest);
         }
         this.suggestionsCache.set(key, value);
         return value;

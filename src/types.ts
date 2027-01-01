@@ -4,6 +4,7 @@
  * Модуль не зависит от Obsidian API (только типы) и может безопасно
  * импортироваться в юнит-тестах и в чистой логике ядра.
  */
+import type { TextIssueId } from './core/text-checks';
 
 /**
  * Описание одной найденной орфографической ошибки.
@@ -66,11 +67,18 @@ export type LanguageSetting = 'auto' | 'ru' | 'en';
 export type GrammarRuleId =
     | 'agreement-adj-noun'
     | 'agreement-num-noun'
+    | 'agreement-prep-noun'
     | 'agreement-subject-predicate'
-    | 'punctuation';
+    | 'punctuation'
+    | 'punctuation-introductory'
+    | 'punctuation-gerund'
+    | 'punctuation-homogeneous';
 
 /** Включённые правила грамматики. */
 export type GrammarRules = Record<GrammarRuleId, boolean>;
+
+/** Включённые проверки оформления (пробелы, пунктуация, регистр). */
+export type StyleRules = Record<TextIssueId, boolean>;
 
 /** Настройки плагина, сохраняемые в ``data.json`` Obsidian. */
 export interface SpellcheckerSettings {
@@ -84,12 +92,16 @@ export interface SpellcheckerSettings {
     checkWithDigits: boolean;
     /** Проверять раскладку клавиатуры (лат↔кир: ``"ghbdtn"`` → «привет»). */
     checkKeyboardLayout: boolean;
+    /** Ё‑фикация: помечать слова из курируемого списка как требующие «ё». */
+    checkYo: boolean;
     /** Использовать ли правила автозамены. */
     useAutoReplacements: boolean;
     /** Исключения грамматики: «слова» проблем, которые не показывать. */
     grammarIgnored: string[];
     /** Включённые правила грамматики. */
     grammarRules: GrammarRules;
+    /** Включённые проверки оформления (пробелы, пунктуация, регистр). */
+    styleRules: StyleRules;
     /** Язык интерфейса (`auto` — по языку Obsidian/системы). */
     language: LanguageSetting;
 }
@@ -101,13 +113,26 @@ export const DEFAULT_SETTINGS: SpellcheckerSettings = {
     checkUppercase: false,
     checkWithDigits: false,
     checkKeyboardLayout: true,
+    checkYo: false,
     useAutoReplacements: true,
     grammarIgnored: [],
     grammarRules: {
         'agreement-adj-noun': true,
         'agreement-num-noun': true,
+        'agreement-prep-noun': true,
         'agreement-subject-predicate': true,
         punctuation: true,
+        'punctuation-introductory': true,
+        'punctuation-gerund': true,
+        'punctuation-homogeneous': true,
+    },
+    styleRules: {
+        'double-space': true,
+        'space-before-punctuation': true,
+        'missing-space-after-punctuation': true,
+        // Строчная буква в начале предложения — потенциально шумно, по умолчанию выкл.
+        capitalization: false,
+        'unpaired-bracket': true,
     },
     language: 'auto',
 };

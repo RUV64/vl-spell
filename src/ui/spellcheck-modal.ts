@@ -79,7 +79,7 @@ export class SpellcheckModal extends Modal {
 
             // Пересчёт по новому тексту — позиции больше не «съезжают».
             const newText = this.editor.getValue();
-            this.localErrors = this.plugin.spellchecker.checkText(newText);
+            this.localErrors = this.plugin.checkProseText(newText);
             renderErrors();
         };
 

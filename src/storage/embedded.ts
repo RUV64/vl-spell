@@ -1,17 +1,20 @@
 /**
- * Вшитый основной словарь Hunspell.
+ * Вшитые словари Hunspell (русский и английский).
  *
- * `data/ru_RU.aff` и `data/ru_RU.dic` сжаты gzip на этапе сборки
+ * `data/*.aff` и `data/*.dic` сжаты gzip на этапе сборки
  * (`scripts/embed-dictionaries.mjs`) и подключены в `main.js` бинарным
  * загрузчиком esbuild. Здесь они распаковываются один раз (с кэшем).
  */
 import { gunzipSync, strFromU8 } from 'fflate';
 import affGzip from '../../assets/ru_RU.aff.gz';
 import dicGzip from '../../assets/ru_RU.dic.gz';
+import enAffGzip from '../../assets/en_US.aff.gz';
+import enDicGzip from '../../assets/en_US.dic.gz';
 import freqGzip from '../../assets/ru_freq.txt.gz';
 import type { DictionaryFiles } from '../core/hunspell';
 
 let cached: DictionaryFiles | null = null;
+let cachedEnglish: DictionaryFiles | null = null;
 let cachedFrequency: Map<string, number> | null = null;
 
 /** Возвращает основной словарь Hunspell (аффиксы + словарь) в виде текста. */
@@ -23,6 +26,17 @@ export function embeddedDictionary(): DictionaryFiles {
         };
     }
     return cached;
+}
+
+/** Возвращает английский словарь Hunspell (аффиксы + словарь) в виде текста. */
+export function embeddedEnglishDictionary(): DictionaryFiles {
+    if (!cachedEnglish) {
+        cachedEnglish = {
+            aff: strFromU8(gunzipSync(enAffGzip)),
+            dic: strFromU8(gunzipSync(enDicGzip)),
+        };
+    }
+    return cachedEnglish;
 }
 
 /**

@@ -104,3 +104,18 @@ export function iterateWords(
         cb(match[0], match.index, match.index + match[0].length);
     }
 }
+
+/** Слово под позицией `offset` (границы — как в :func:`iterateWords`). */
+export function wordAtOffset(
+    text: string,
+    offset: number
+): { word: string; from: number; to: number } | null {
+    WORD_REGEX.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = WORD_REGEX.exec(text)) !== null) {
+        const from = match.index;
+        const to = from + match[0].length;
+        if (from <= offset && offset <= to) return { word: match[0], from, to };
+    }
+    return null;
+}

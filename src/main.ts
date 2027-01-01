@@ -20,6 +20,7 @@ import {
     DEFAULT_SETTINGS,
     emptyCollections,
     type PersistedCollections,
+    type SpellError,
 } from './types';
 import { loadDictionary, LoadDataResult } from './storage/loader';
 import { LEGACY_FILES, MORPH_ARCHIVE_NAME, MORPH_REPO } from './storage/constants';
@@ -32,13 +33,16 @@ import { LinterController } from './editor/linter-controller';
 import { handleEditorMenu, ContextMenuContext } from './editor/context-menu';
 import { SpellcheckerSettingTab } from './ui/settings-tab';
 import { checkCurrentNote } from './commands/check-current-note';
-import { checkAllNestedNotes } from './commands/check-all-nested';
+import { checkAllNestedNotes, checkVaultNotes } from './commands/check-all-nested';
 import { addWordToDictionary } from './commands/add-word-to-dictionary';
 import { checkGrammarCommand } from './commands/check-grammar';
+import { exportDictionaries, importDictionaries } from './commands/dictionary-io';
 import { resolveLocale, setLocale, t } from './i18n';
 import { loadMorphology } from './storage/morph-loader';
 import { downloadAndInstallMorphology } from './storage/morph-installer';
 import { checkGrammar, type MorphAnalyzer, type GrammarIssue } from './core/morphology';
+import { checkTextStyle } from './core/text-checks';
+import { intersectsIgnored, maskIgnoredRegions, type IgnoredRange } from './core/mask';
 import {
     publishToVlTools,
     unpublishFromVlTools,
@@ -88,6 +92,9 @@ export default class SpellcheckerPlugin extends Plugin {
     /** Кэш грамматических проблем по тексту (один последний текст). */
     private grammarCache: { text: string; issues: GrammarIssue[] } | null = null;
 
+    /** Грамматические «слова», скрытые до перезапуска (текущая сессия). */
+    private readonly grammarSessionIgnored = new Set<string>();
+
     /** Контроллер линтера CodeMirror (регистрация и перезапуск). */
     private linterController!: LinterController;
 
@@ -118,6 +125,7 @@ export default class SpellcheckerPlugin extends Plugin {
             () => this.spellchecker,
             () => this.settings.liveCheck,
             (text) => this.grammarDiagnostics(text),
+            (text, ranges) => this.styleDiagnostics(text, ranges),
         );
         this.linterController.register();
 
@@ -134,6 +142,11 @@ export default class SpellcheckerPlugin extends Plugin {
             callback: () => checkAllNestedNotes(this),
         });
         this.addCommand({
+            id: 'check-vault',
+            name: t('commands.checkVault'),
+            callback: () => checkVaultNotes(this),
+        });
+        this.addCommand({
             id: 'add-word-to-dictionary',
             name: t('commands.addWordToDictionary'),
             editorCallback: (editor: Editor) => addWordToDictionary(this, editor),
@@ -142,6 +155,17 @@ export default class SpellcheckerPlugin extends Plugin {
             id: 'check-grammar',
             name: t('commands.checkGrammar'),
             editorCallback: (editor: Editor) => checkGrammarCommand(this, editor),
+        });
+
+        this.addCommand({
+            id: 'export-dictionaries',
+            name: t('commands.exportDictionaries'),
+            callback: () => { void exportDictionaries(this); },
+        });
+        this.addCommand({
+            id: 'import-dictionaries',
+            name: t('commands.importDictionaries'),
+            callback: () => { void importDictionaries(this); },
         });
 
         this.registerEvent(
@@ -245,6 +269,7 @@ export default class SpellcheckerPlugin extends Plugin {
     /** Создаёт новое ядро с текущими настройками (перенося готовый словарь). */
     reinitSpellchecker(): void {
         const prevDictionary = this.spellchecker?.dictionary;
+        const prevEnglish = this.spellchecker?.englishDictionary ?? null;
         const prevLoaded = this.spellchecker?.dictionaryLoaded ?? false;
         this.spellchecker = new SpellcheckerCore(
             this.settings.checkUppercase,
@@ -256,8 +281,19 @@ export default class SpellcheckerPlugin extends Plugin {
             this.spellchecker.dictionary = prevDictionary;
             this.spellchecker.dictionaryLoaded = prevLoaded;
         }
+        this.spellchecker.englishDictionary = prevEnglish;
+        this.spellchecker.checkYo = this.settings.checkYo;
         this.spellchecker.setMorphology(this.morphology);
         this.applyCollections(this.spellchecker);
+    }
+
+    /** Заменяет пользовательские коллекции (импорт), сохраняет и обновляет. */
+    async replaceCollections(collections: PersistedCollections): Promise<void> {
+        this.collections = collections;
+        this.applyCollections(this.spellchecker);
+        this.grammarCache = null;
+        await this.saveSettings();
+        this.updateLiveCheck();
     }
 
     /** Применяет пользовательские коллекции к ядру. */
@@ -348,14 +384,45 @@ export default class SpellcheckerPlugin extends Plugin {
         if (this.spellchecker.upgradeUserDictionary()) void this.saveSettings();
     }
 
-    /** Грамматические проблемы текста (с учётом словаря исключений и правил). */
+    /**
+     * Проверка орфографии по «прозе»: код, ссылки и frontmatter пропускаются.
+     *
+     * Позиции ошибок указывают на исходный текст (замена пробелами сохраняет
+     * длину), поэтому замены в редакторе остаются корректными.
+     */
+    checkProseText(text: string): SpellError[] {
+        return this.spellchecker.checkText(maskIgnoredRegions(text));
+    }
+
+    /** 100%-уверенные автоисправления по «прозе» (код/ссылки пропускаются). */
+    proseAutoFixes(text: string): { from: number; to: number; replacement: string }[] {
+        return this.spellchecker.getAutoFixes(maskIgnoredRegions(text));
+    }
+
+    /**
+     * Грамматические проблемы текста (с учётом словаря исключений и правил).
+     *
+     * Непроверяемые области (код/ссылки/frontmatter) маскируются; маскирование
+     * идемпотентно, поэтому можно вызывать и с уже замаскированным текстом.
+     */
     grammarIssues(text: string): GrammarIssue[] {
         if (!this.morphology) return [];
-        if (this.grammarCache && this.grammarCache.text === text) return this.grammarCache.issues;
-        const ignored = new Set(this.settings.grammarIgnored.map((s) => s.toLowerCase()));
-        const issues = checkGrammar(this.morphology, text, ignored, this.settings.grammarRules);
-        this.grammarCache = { text, issues };
+        const masked = maskIgnoredRegions(text);
+        if (this.grammarCache && this.grammarCache.text === masked) return this.grammarCache.issues;
+        const ignored = new Set([
+            ...this.settings.grammarIgnored.map((s) => s.toLowerCase()),
+            ...this.grammarSessionIgnored,
+        ]);
+        const issues = checkGrammar(this.morphology, masked, ignored, this.settings.grammarRules);
+        this.grammarCache = { text: masked, issues };
         return issues;
+    }
+
+    /** Скрывает грамматическую проблему до перезапуска Obsidian (сессия). */
+    skipGrammarForSession(word: string): void {
+        this.grammarSessionIgnored.add(word.toLowerCase());
+        this.grammarCache = null;
+        this.updateLiveCheck();
     }
 
     /** Грамматические диагностики для live-линтера (пусто, если выключено). */
@@ -370,6 +437,26 @@ export default class SpellcheckerPlugin extends Plugin {
                 to: issue.to,
                 message: t(issue.messageKey, issue.params),
                 replacement: issue.replacements[0],
+            }));
+    }
+
+    /**
+     * Диагностики оформления для live-линтера (пробелы/пунктуация/регистр).
+     *
+     * Считаются по **сырому** тексту (замена пробелами исказила бы пробелы и
+     * регистр), затем отбрасываются те, что попали в непроверяемые области.
+     */
+    private styleDiagnostics(
+        raw: string,
+        ranges: ReadonlyArray<IgnoredRange>,
+    ): Array<{ from: number; to: number; message: string; replacement?: string }> {
+        return checkTextStyle(raw, this.settings.styleRules)
+            .filter((issue) => !intersectsIgnored(issue.from, issue.to, ranges))
+            .map((issue) => ({
+                from: issue.from,
+                to: issue.to,
+                message: t(issue.messageKey, issue.params),
+                replacement: issue.replacement,
             }));
     }
 
@@ -450,6 +537,15 @@ export default class SpellcheckerPlugin extends Plugin {
                     run: () => checkAllNestedNotes(this),
                 },
                 {
+                    id: 'check-vault',
+                    title: t('commands.checkVault'),
+                    titleKey: 'commands.checkVault',
+                    group: 'check',
+                    icon: 'files',
+                    command: commandId('check-vault'),
+                    run: () => { void checkVaultNotes(this); },
+                },
+                {
                     id: 'check-grammar',
                     title: t('commands.checkGrammar'),
                     titleKey: 'commands.checkGrammar',
@@ -468,6 +564,24 @@ export default class SpellcheckerPlugin extends Plugin {
                     command: commandId('add-word-to-dictionary'),
                     available: (ctx: VlEditorContext) => Boolean(currentEditor(ctx)),
                     run: withEditor((editor) => { void addWordToDictionary(this, editor); }),
+                },
+                {
+                    id: 'export-dictionaries',
+                    title: t('commands.exportDictionaries'),
+                    titleKey: 'commands.exportDictionaries',
+                    group: 'dictionary',
+                    icon: 'download',
+                    command: commandId('export-dictionaries'),
+                    run: () => { void exportDictionaries(this); },
+                },
+                {
+                    id: 'import-dictionaries',
+                    title: t('commands.importDictionaries'),
+                    titleKey: 'commands.importDictionaries',
+                    group: 'dictionary',
+                    icon: 'upload',
+                    command: commandId('import-dictionaries'),
+                    run: () => { void importDictionaries(this); },
                 },
             ],
         };

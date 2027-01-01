@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { hasCyrillic, isNumeric, iterateWords, normalizeForLookup, stripTypographyArtifacts } from "../src/core/tokenizer";
+import { hasCyrillic, isNumeric, iterateWords, normalizeForLookup, stripTypographyArtifacts, wordAtOffset } from "../src/core/tokenizer";
 import { HunspellDictionary } from "../src/core/hunspell";
 import { SpellcheckerCore } from "../src/core/spellchecker-core";
 
@@ -37,6 +37,14 @@ test("iterateWords находит слова и их границы", () => {
     const found: string[] = [];
     iterateWords("привет, мир!", (word) => found.push(word));
     assert.deepEqual(found, ["привет", "мир"]);
+});
+
+test("wordAtOffset находит слово под позицией", () => {
+    const text = "привет, мир!";
+    assert.deepEqual(wordAtOffset(text, 0), { word: "привет", from: 0, to: 6 });
+    assert.deepEqual(wordAtOffset(text, 6), { word: "привет", from: 0, to: 6 });
+    assert.deepEqual(wordAtOffset(text, 8), { word: "мир", from: 8, to: 11 });
+    assert.equal(wordAtOffset(text, 7), null); // запятая и пробел — не слово
 });
 
 test("Hunspell: корни и аффиксы", () => {

@@ -64,6 +64,13 @@ export class GrammarModal extends Modal {
                 render();
             });
 
+            const skipSession = actions.createEl('button', { text: t('grammar.skipSession') });
+            skipSession.addEventListener('click', () => {
+                this.plugin.skipGrammarForSession(issue.word);
+                this.recompute();
+                render();
+            });
+
             const ignore = actions.createEl('button', { text: t('grammar.ignore') });
             ignore.addEventListener('click', () => {
                 const key = issue.word.toLowerCase();
