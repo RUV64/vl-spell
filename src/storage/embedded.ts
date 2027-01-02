@@ -12,13 +12,15 @@ import enAffGzip from '../../assets/en_US.aff.gz';
 import enDicGzip from '../../assets/en_US.dic.gz';
 import freqGzip from '../../assets/ru_freq.txt.gz';
 import surnamesGzip from '../../assets/surnames.txt.gz';
+import extraGzip from '../../assets/extra.txt.gz';
 import type { DictionaryFiles } from '../core/hunspell';
-import { SurnameIndex } from '../core/surnames';
+import { WordIndex } from '../core/word-index';
 
 let cached: DictionaryFiles | null = null;
 let cachedEnglish: DictionaryFiles | null = null;
 let cachedFrequency: Map<string, number> | null = null;
-let cachedSurnames: SurnameIndex | null = null;
+let cachedSurnames: WordIndex | null = null;
+let cachedExtra: WordIndex | null = null;
 
 /**
  * Вшитый индекс фамилий (не принимаемых словарём/морфологией форм).
@@ -26,11 +28,24 @@ let cachedSurnames: SurnameIndex | null = null;
  * Источник — `danakt/russian-words` (**MIT**, © Danakt Frost), собран
  * `scripts/build-surnames.mjs` (front‑coding + gzip‑9).
  */
-export function embeddedSurnames(): SurnameIndex {
+export function embeddedSurnames(): WordIndex {
     if (!cachedSurnames) {
-        cachedSurnames = SurnameIndex.fromFrontCoded(strFromU8(gunzipSync(surnamesGzip)));
+        cachedSurnames = WordIndex.fromFrontCoded(strFromU8(gunzipSync(surnamesGzip)));
     }
     return cachedSurnames;
+}
+
+/**
+ * Вшитый индекс дополнительных слов (неологизмы, аббревиатуры, имена).
+ *
+ * Собран `scripts/build-extra.mjs` (front‑coding + gzip‑9) из
+ * `scripts/extra-words.txt`.
+ */
+export function embeddedExtraWords(): WordIndex {
+    if (!cachedExtra) {
+        cachedExtra = WordIndex.fromFrontCoded(strFromU8(gunzipSync(extraGzip)));
+    }
+    return cachedExtra;
 }
 
 /** Возвращает основной словарь Hunspell (аффиксы + словарь) в виде текста. */

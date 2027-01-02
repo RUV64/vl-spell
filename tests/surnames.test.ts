@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { SurnameIndex } from "../src/core/surnames";
+import { WordIndex } from "../src/core/word-index";
 import { embeddedSurnames, embeddedDictionary } from "../src/storage/embedded";
 import { HunspellDictionary } from "../src/core/hunspell";
 import { SpellcheckerCore } from "../src/core/spellchecker-core";
@@ -9,7 +9,7 @@ import { SpellcheckerCore } from "../src/core/spellchecker-core";
 test("фамилии: front-coding декодируется", () => {
     // «иванов», «иванова» (префикс 6), «петров»
     const text = `${String.fromCharCode(0 + 32)}иванов\n${String.fromCharCode(6 + 32)}а\n${String.fromCharCode(0 + 32)}петров\n`;
-    const index = SurnameIndex.fromFrontCoded(text);
+    const index = WordIndex.fromFrontCoded(text);
     assert.equal(index.has("иванов"), true);
     assert.equal(index.has("иванова"), true);
     assert.equal(index.has("петров"), true);

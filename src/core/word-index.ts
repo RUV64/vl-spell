@@ -1,16 +1,14 @@
 /**
- * Индекс фамилий для проверки орфографии.
+ * Индекс отсортированного списка слов (фамилии, дополнительные слова и т. п.).
  *
- * Список хранится в сжатом виде (front‑coding, см. `scripts/build-surnames.mjs`)
- * и декодируется в **плоскую строку** (слова подряд) + массив смещений.
- * Это экономит память: вместо `~791k` строковых объектов — один blob и
- * `Int32Array` смещений. Поиск — бинарный.
- *
- * Чистый модуль без Obsidian API.
+ * Список хранится сжатым (front‑coding, см. `scripts/build-*.mjs`) и
+ * декодируется в **плоскую строку** (слова подряд) + массив смещений: это
+ * экономит память (вместо сотен тысяч строковых объектов — один blob и
+ * `Int32Array`). Поиск — бинарный. Чистый модуль без Obsidian API.
  */
 
 /** Индекс отсортированных слов: `blob` (слова подряд) + смещения. */
-export class SurnameIndex {
+export class WordIndex {
     private constructor(
         private readonly blob: string,
         private readonly offsets: Int32Array,
@@ -32,9 +30,9 @@ export class SurnameIndex {
 
     /**
      * Строит индекс из front‑coded текста: строки разделены ``\n``, первая
-     * буква строки — ``код(длина общего префикса с предыдущим словом) + 32``.
+     * буква строки — символ с кодом ``длина общего префикса с предыдущим словом + 32``.
      */
-    static fromFrontCoded(text: string): SurnameIndex {
+    static fromFrontCoded(text: string): WordIndex {
         const LF = 10;
         let count = 0;
         for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === LF) count++;
@@ -56,6 +54,6 @@ export class SurnameIndex {
             start = i + 1;
         }
         offsets[idx] = blob.length;
-        return new SurnameIndex(blob, offsets);
+        return new WordIndex(blob, offsets);
     }
 }

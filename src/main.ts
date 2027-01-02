@@ -23,8 +23,8 @@ import {
     type SpellError,
 } from './types';
 import { loadDictionary, LoadDataResult } from './storage/loader';
-import { embeddedSurnames } from './storage/embedded';
-import type { SurnameIndex } from './core/surnames';
+import { embeddedExtraWords, embeddedSurnames } from './storage/embedded';
+import type { WordIndex } from './core/word-index';
 import { LEGACY_FILES, MORPH_ARCHIVE_NAME, MORPH_REPO } from './storage/constants';
 import {
     normalizeUserDictionary,
@@ -93,7 +93,10 @@ export default class SpellcheckerPlugin extends Plugin {
     public morphology: MorphAnalyzer | null = null;
 
     /** Индекс фамилий (строится лениво в фоне). */
-    private surnamesIndex: SurnameIndex | null = null;
+    private surnamesIndex: WordIndex | null = null;
+
+    /** Индекс дополнительных слов (строится лениво в фоне). */
+    private extraIndex: WordIndex | null = null;
 
     /** Кэш грамматических проблем по тексту (один последний текст). */
     private grammarCache: { text: string; issues: GrammarIssue[] } | null = null;
@@ -216,20 +219,26 @@ export default class SpellcheckerPlugin extends Plugin {
         // Морфология (опционально): грузится в фоне, подключается к ядру.
         this.startMorphologyLoad();
 
-        // Словарь фамилий строится в фоне (не блокируя старт).
-        this.loadSurnamesInBackground();
+        // Словари фамилий и дополнительных слов строятся в фоне (не блокируя старт).
+        this.loadWordListsInBackground();
     }
 
-    /** Строит индекс фамилий в фоне и подключает его к ядру. */
-    private loadSurnamesInBackground(): void {
+    /** Строит индексы фамилий и дополнительных слов в фоне, подключает к ядру. */
+    private loadWordListsInBackground(): void {
         window.setTimeout(() => {
             try {
                 this.surnamesIndex = embeddedSurnames();
                 this.spellchecker.surnames = this.surnamesIndex;
-                this.updateLiveCheck();
             } catch (e) {
                 console.error('[Spellchecker] Не удалось загрузить словарь фамилий', e);
             }
+            try {
+                this.extraIndex = embeddedExtraWords();
+                this.spellchecker.extraWords = this.extraIndex;
+            } catch (e) {
+                console.error('[Spellchecker] Не удалось загрузить дополнительные слова', e);
+            }
+            this.updateLiveCheck();
         }, 0);
     }
 
@@ -305,6 +314,7 @@ export default class SpellcheckerPlugin extends Plugin {
         const prevDictionary = this.spellchecker?.dictionary;
         const prevEnglish = this.spellchecker?.englishDictionary ?? null;
         const prevSurnames = this.spellchecker?.surnames ?? null;
+        const prevExtra = this.spellchecker?.extraWords ?? null;
         const prevLoaded = this.spellchecker?.dictionaryLoaded ?? false;
         this.spellchecker = new SpellcheckerCore(
             this.settings.checkUppercase,
@@ -318,6 +328,7 @@ export default class SpellcheckerPlugin extends Plugin {
         }
         this.spellchecker.englishDictionary = prevEnglish;
         this.spellchecker.surnames = this.surnamesIndex ?? prevSurnames;
+        this.spellchecker.extraWords = this.extraIndex ?? prevExtra;
         this.spellchecker.checkYo = this.settings.checkYo;
         this.spellchecker.setMorphology(this.morphology);
         this.applyCollections(this.spellchecker);

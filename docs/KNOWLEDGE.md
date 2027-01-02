@@ -14,8 +14,8 @@
 - **Репозиторий:** `~/Документы/vl-spell` (перенесён из монорепо
   `obsidian-plugins/ruspellob`; см. §9).
 - **id / имя:** `vl-spell` / «VL Spell»
-- **Версия:** `manifest.json` (**2.9.0**); minAppVersion **1.13.0**
-- **Тесты:** 161 (ядро без Obsidian)
+- **Версия:** `manifest.json` (**2.10.0**); minAppVersion **1.13.0**
+- **Тесты:** 164 (ядро без Obsidian)
 
 ## 2. Команды
 
@@ -59,7 +59,7 @@ pnpm run deploy         # скопировать в vault (~/Документы/
 | `core/yo.ts` | ё‑фикация: курируемый список слов с «ё» |
 | `core/lexical.ts` | лексические проверки (плеоназмы, типовые ошибки) |
 | `core/language.ts` | определение языка документа (русский/нет) |
-| `core/surnames.ts` | индекс фамилий (front-coding blob + бинарный поиск) |
+| `core/word-index.ts` | индекс слов: фамилии и доп. слова (front-coding blob + бинарный поиск) |
 | `core/constants.ts` | константы ядра (регэкспы, лимиты, Hunspell) |
 | `core/morphology/constants.ts` | константы морфологии (предсказание, теги, окончания, DAWG, грамматика) |
 | `core/morphology/dawg.ts` | читатель DAWG (darts) + RecordDawg/WordsDawg |
@@ -125,7 +125,10 @@ pnpm run deploy         # скопировать в vault (~/Документы/
 - **Словарь фамилий** (`core.surnames.ts`, `SpellcheckerCore.surnames`): реальные
   фамилии (791k форм, которых нет в словаре/морфологии) не подчёркиваются.
   Ассет front-coded + gzip‑9, декодируется в blob + смещения, поиск бинарный;
-  грузится лениво в фоне (`loadSurnamesInBackground`).
+  грузится лениво в фоне (`loadWordListsInBackground`).
+- **Дополнительные слова** (`assets/extra.txt.gz`, поле `SpellcheckerCore.extraWords`):
+  неологизмы/заимствования, аббревиатуры, иностранные имена (курируемый
+  `scripts/extra-words.txt`, сборка `pnpm run extra:build`). Тот же `WordIndex`.
 - **Лексические проверки** (`core/lexical.ts`, тумблер `checkLexical`): плеоназмы
   и типовые ошибки («ложить»→«класть»). Идут в том же провайдере, что оформление.
 - **Автоопределение языка** (`core/language.ts`, тумблер `autoLanguage`): нерусские
@@ -153,6 +156,9 @@ pnpm run deploy         # скопировать в vault (~/Документы/
   791 129 форм) — `pnpm run surnames:fetch` (`danakt/russian-words`, MIT) +
   `pnpm run surnames:build` (вычитает известное словарю/морфологии, кодирует).
   Версионируется, вшивается в `main.js`.
+- **Доп. слова** (`assets/extra.txt.gz`, ~1 КиБ; 154 формы) — курируемый
+  `scripts/extra-words.txt` + `pnpm run extra:build` (неологизмы/аббревиатуры/
+  имена, которых нет в словаре/морфологии). Общий сборщик — `scripts/build-word-asset.mjs`.
 - **`data/morph/`** (~8.6 МБ) — `pnpm run morph:fetch` (wheel `mawo-pymorphy3`:
   `words.dawg`, `paradigms.array`, JSON). `morph:build` проверяет данные и
   генерирует `data/morph/sample.json` (эталон для тестов). Бинарники в git не
@@ -242,6 +248,7 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
 | 2027‑01‑02 | **Лексические проверки** (`core/lexical.ts`: плеоназмы, «ложить»→«класть»); однородные сущ./глаг.; **обращение** (`punctuation-address`); расширены вводные; **автоопределение языка** (`core/language.ts`); прогресс-уведомление; сессия-скип оформления. **Релиз 2.7.0**; тестов — 151. |
 | 2027‑01‑02 | **Тире «X — это Y»** (`punctuation-dash`); **закрывающая** запятая деепричастия; причастие со сказуемым-краткой формой; предлог + местоимение; расширены плеоназмы/управление (`оплатить за`) и ё-список. **Релиз 2.8.0**; тестов — 156. |
 | 2027‑01‑02 | **Словарь фамилий** (`core/surnames.ts`, `danakt/russian-words`, MIT): 791k форм во всех падежах; ассет front-coding + gzip‑9 (729 КиБ), blob + `Int32Array`, бинарный поиск, ленивая загрузка. **Релиз 2.9.0**; тестов — 161. |
+| 2027‑01‑02 | **Доп. слова** (`assets/extra.txt.gz`, 154 формы): неологизмы/аббревиатуры/имена (`scripts/extra-words.txt`, `pnpm run extra:build`). Индекс обобщён в `core/word-index.ts` (`WordIndex`), общий сборщик `scripts/build-word-asset.mjs`. **Релиз 2.10.0**; тестов — 164. |
 
 ## 10. Лицензии
 
