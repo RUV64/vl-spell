@@ -73,7 +73,8 @@ export type GrammarRuleId =
     | 'punctuation-introductory'
     | 'punctuation-gerund'
     | 'punctuation-homogeneous'
-    | 'punctuation-participle';
+    | 'punctuation-participle'
+    | 'punctuation-address';
 
 /** Включённые правила грамматики. */
 export type GrammarRules = Record<GrammarRuleId, boolean>;
@@ -95,6 +96,10 @@ export interface SpellcheckerSettings {
     checkKeyboardLayout: boolean;
     /** Ё‑фикация: помечать слова из курируемого списка как требующие «ё». */
     checkYo: boolean;
+    /** Лексические проверки (плеоназмы и типовые ошибки). */
+    checkLexical: boolean;
+    /** Определять язык документа и не проверять нерусские заметки. */
+    autoLanguage: boolean;
     /** Использовать ли правила автозамены. */
     useAutoReplacements: boolean;
     /** Исключения грамматики: «слова» проблем, которые не показывать. */
@@ -115,6 +120,8 @@ export const DEFAULT_SETTINGS: SpellcheckerSettings = {
     checkWithDigits: false,
     checkKeyboardLayout: true,
     checkYo: false,
+    checkLexical: true,
+    autoLanguage: true,
     useAutoReplacements: true,
     grammarIgnored: [],
     grammarRules: {
@@ -127,6 +134,7 @@ export const DEFAULT_SETTINGS: SpellcheckerSettings = {
         'punctuation-gerund': true,
         'punctuation-homogeneous': true,
         'punctuation-participle': true,
+        'punctuation-address': true,
     },
     styleRules: {
         'double-space': true,

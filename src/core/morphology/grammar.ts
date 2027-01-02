@@ -38,7 +38,8 @@ export type GrammarKind =
     | 'punctuation-introductory'
     | 'punctuation-gerund'
     | 'punctuation-homogeneous'
-    | 'punctuation-participle';
+    | 'punctuation-participle'
+    | 'punctuation-address';
 
 /** Найденная проблема. */
 export interface GrammarIssue {
@@ -599,12 +600,15 @@ function midIntroIssue(tokens: Token[], text: string, i: number): GrammarIssue |
     return introIssue(tokens[prevWord].to, token.from, token.text, ', ');
 }
 
+/** Части речи, между которыми распознаётся повторяющийся союз «и». */
+const HOMOGENEOUS_POS: readonly string[] = ['ADJF', 'NOUN', 'VERB'];
+
 /**
- * Запятая перед повторяющимся союзом «и» между однородными прилагательными
+ * Запятая перед повторяющимся союзом «и» между однородными членами
  * («и красный и зелёный» → «и красный, и зелёный»).
  *
- * Ограничение прилагательными исключает ложные срабатывания на союзах между
- * частями сложного предложения.
+ * Однородность подтверждается одинаковой частью речи с двух сторон —
+ * это исключает ложные срабатывания на союзе между частями предложения.
  */
 function checkHomogeneous(morph: MorphAnalyzer, tokens: Token[], text: string): GrammarIssue[] {
     const issues: GrammarIssue[] = [];
@@ -615,11 +619,12 @@ function checkHomogeneous(morph: MorphAnalyzer, tokens: Token[], text: string): 
 
         const w1 = prevMeaningfulIndex(tokens, i);
         if (w1 < 0 || !tokens[w1].isWord || !spaceGap(text, tokens[w1], token)) continue;
-        if (!hasPos(parsesOf(morph, tokens[w1].text), 'ADJF')) continue;
+        const w1Pos = HOMOGENEOUS_POS.find((p) => hasPos(parsesOf(morph, tokens[w1].text), p));
+        if (!w1Pos) continue;
 
         const w2 = nextMeaningfulIndex(tokens, i);
         if (w2 < 0 || !tokens[w2].isWord || !spaceGap(text, token, tokens[w2])) continue;
-        if (!hasPos(parsesOf(morph, tokens[w2].text), 'ADJF')) continue;
+        if (!hasPos(parsesOf(morph, tokens[w2].text), w1Pos)) continue;
 
         // Перед W1 — снова союз «и» (повтор), без запятой между.
         const first = prevMeaningfulIndex(tokens, w1);
@@ -633,6 +638,51 @@ function checkHomogeneous(morph: MorphAnalyzer, tokens: Token[], text: string): 
             to: token.from,
             kind: 'punctuation-homogeneous',
             messageKey: 'grammar.homogeneous',
+            params: { word: token.text },
+            word: token.text,
+            replacements: [', '],
+        });
+    }
+    return issues;
+}
+
+// ─── Пунктуация: запятая после обращения ────────────────────────────
+
+/** Начинается ли слово с заглавной буквы. */
+function isCapitalizedWord(word: string): boolean {
+    const first = word.charAt(0);
+    return first === first.toUpperCase() && first !== first.toLowerCase();
+}
+
+/**
+ * Запятая после обращения в начале предложения («Маша иди сюда» →
+ * «Маша, иди сюда»).
+ *
+ * Обращение подтверждается императивом сразу за именем — это отсекает
+ * подлежащее при утверждении («Маша пришла»).
+ */
+function checkAddress(morph: MorphAnalyzer, tokens: Token[], text: string): GrammarIssue[] {
+    const issues: GrammarIssue[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (!token.isWord || !isCapitalizedWord(token.text)) continue;
+        if (!atSentenceStart(tokens, i)) continue;
+        // Только имена собственные: иначе подлежащее при омонимичном
+        // императиве («Дети пришли» — «пришли» бывает повелительным).
+        const nameParses = parsesOf(morph, token.text).filter(
+            (p) => p.tag.grammemes.has('Name') || p.tag.grammemes.has('Surn'),
+        );
+        if (!nameParses.length) continue;
+
+        const next = nextMeaningfulIndex(tokens, i);
+        if (next < 0 || !tokens[next].isWord || !spaceGap(text, token, tokens[next])) continue;
+        if (!parsesOf(morph, tokens[next].text).some((p) => p.tag.grammemes.has('impr'))) continue;
+
+        issues.push({
+            from: token.to,
+            to: tokens[next].from,
+            kind: 'punctuation-address',
+            messageKey: 'grammar.address',
             params: { word: token.text },
             word: token.text,
             replacements: [', '],
@@ -798,6 +848,7 @@ export function checkGrammar(
         ...checkGerund(morph, text, tokens),
         ...checkHomogeneous(morph, tokens, text),
         ...checkParticiple(morph, text, tokens),
+        ...checkAddress(morph, tokens, text),
     ];
     // Убираем наложения (одна и та же позиция — одно сообщение).
     const seen = new Set<string>();

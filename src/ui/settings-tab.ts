@@ -212,6 +212,18 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                         }));
                 },
             },
+            {
+                name: t('settings.grammarRule.address.name'),
+                desc: t('settings.grammarRule.address.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.grammarRules['punctuation-address'])
+                        .onChange((value) => {
+                            this.plugin.settings.grammarRules['punctuation-address'] = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
+                        }));
+                },
+            },
 
             // ─── Проверки оформления ────────────────────────────────────
             {
@@ -223,6 +235,19 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
             styleToggle('missing-space-after-punctuation', 'settings.styleRule.missingSpaceAfter.name', 'settings.styleRule.missingSpaceAfter.desc'),
             styleToggle('capitalization', 'settings.styleRule.capitalization.name', 'settings.styleRule.capitalization.desc'),
             styleToggle('unpaired-bracket', 'settings.styleRule.unpairedBracket.name', 'settings.styleRule.unpairedBracket.desc'),
+
+            {
+                name: t('settings.lexical.name'),
+                desc: t('settings.lexical.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.checkLexical)
+                        .onChange((value) => {
+                            this.plugin.settings.checkLexical = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
+                        }));
+                },
+            },
 
             {
                 name: t('settings.uppercase.name'),
@@ -269,6 +294,18 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                         .onChange((value) => {
                             this.plugin.settings.checkYo = value;
                             void this.plugin.saveSettings().then(() => this.plugin.reinitAndReload());
+                        }));
+                },
+            },
+            {
+                name: t('settings.autoLanguage.name'),
+                desc: t('settings.autoLanguage.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.autoLanguage)
+                        .onChange((value) => {
+                            this.plugin.settings.autoLanguage = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
                         }));
                 },
             },

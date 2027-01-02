@@ -21,6 +21,7 @@ import { StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { SpellcheckerCore } from "../core/spellchecker-core";
 import { ignoredRanges, maskIgnoredRegions, type IgnoredRange } from "../core/mask";
+import { isProbablyRussian } from "../core/language";
 import { collectLintItems } from "./lint-items";
 import { t } from "../i18n";
 
@@ -58,6 +59,8 @@ export class LinterController {
         private getGrammar: (text: string) => Array<{ from: number; to: number; message: string; replacement?: string }> = () => [],
         /** Геттер диагностик оформления (warning) по сырому тексту и диапазонам. */
         private getStyle: (text: string, ranges: ReadonlyArray<IgnoredRange>) => Array<{ from: number; to: number; message: string; replacement?: string }> = () => [],
+        /** Геттер флага автоопределения языка (не проверять нерусские заметки). */
+        private getAutoLanguage: () => boolean = () => false,
     ) {}
 
     /**
@@ -122,10 +125,13 @@ export class LinterController {
         const ranges = ignoredRanges(raw);
         const masked = maskIgnoredRegions(raw);
 
+        // Автоопределение языка: нерусские заметки не проверяем по словарю
+        // и грамматике (оформление — языконезависимо).
+        const russian = !this.getAutoLanguage() || isProbablyRussian(masked);
+
         const items = collectLintItems(
-            this.getSpellchecker().checkTextFast(masked),
-            this.getGrammar(masked),
-            // Оформление (пробелы/регистр) считаем по сырому тексту.
+            russian ? this.getSpellchecker().checkTextFast(masked) : [],
+            russian ? this.getGrammar(masked) : [],
             this.getStyle(raw, ranges),
         );
 

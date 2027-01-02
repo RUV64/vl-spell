@@ -402,6 +402,25 @@ test("грамматика: причастный оборот в конце пр
     assert.deepEqual(part!.replacements, [", рассказывающую о войне"]);
 });
 
+test("грамматика: однородные существительные и глаголы", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    assert.ok(checkGrammar(morph, "и хлеб и молоко").some((i) => i.kind === "punctuation-homogeneous"));
+    assert.ok(checkGrammar(morph, "и читал и писал").some((i) => i.kind === "punctuation-homogeneous"));
+});
+
+test("грамматика: обращение в начале предложения", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const issues = checkGrammar(morph, "Маша иди сюда.");
+    const addr = issues.find((i) => i.kind === "punctuation-address");
+    assert.ok(addr, JSON.stringify(issues));
+    assert.deepEqual(addr!.replacements, [", "]);
+
+    // Подлежащее при утверждении — не обращение.
+    assert.ok(
+        !checkGrammar(morph, "Маша пришла домой.").some((i) => i.kind === "punctuation-address"),
+    );
+});
+
 test("грамматика: причастный оборот перед союзом", { skip: !hasData }, () => {
     const morph = createMorphAnalyzer(loadData());
     const issues = checkGrammar(morph, "Он взял книгу написанную вчера и ушёл.");

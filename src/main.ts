@@ -42,6 +42,7 @@ import { loadMorphology } from './storage/morph-loader';
 import { downloadAndInstallMorphology } from './storage/morph-installer';
 import { checkGrammar, type MorphAnalyzer, type GrammarIssue } from './core/morphology';
 import { checkTextStyle } from './core/text-checks';
+import { checkLexical } from './core/lexical';
 import { intersectsIgnored, maskIgnoredRegions, type IgnoredRange } from './core/mask';
 import {
     publishToVlTools,
@@ -95,6 +96,9 @@ export default class SpellcheckerPlugin extends Plugin {
     /** Грамматические «слова», скрытые до перезапуска (текущая сессия). */
     private readonly grammarSessionIgnored = new Set<string>();
 
+    /** Проверки оформления отключены до перезапуска (текущая сессия). */
+    private styleSessionDisabled = false;
+
     /** Контроллер линтера CodeMirror (регистрация и перезапуск). */
     private linterController!: LinterController;
 
@@ -126,6 +130,7 @@ export default class SpellcheckerPlugin extends Plugin {
             () => this.settings.liveCheck,
             (text) => this.grammarDiagnostics(text),
             (text, ranges) => this.styleDiagnostics(text, ranges),
+            () => this.settings.autoLanguage,
         );
         this.linterController.register();
 
@@ -166,6 +171,14 @@ export default class SpellcheckerPlugin extends Plugin {
             id: 'import-dictionaries',
             name: t('commands.importDictionaries'),
             callback: () => { void importDictionaries(this); },
+        });
+        this.addCommand({
+            id: 'skip-style-session',
+            name: t('commands.skipStyleSession'),
+            callback: () => {
+                this.disableStyleForSession();
+                new Notice(t('notices.styleDisabled'));
+            },
         });
 
         this.registerEvent(
@@ -425,6 +438,12 @@ export default class SpellcheckerPlugin extends Plugin {
         this.updateLiveCheck();
     }
 
+    /** Отключает проверки оформления и лексики до перезапуска Obsidian. */
+    disableStyleForSession(): void {
+        this.styleSessionDisabled = true;
+        this.updateLiveCheck();
+    }
+
     /** Грамматические диагностики для live-линтера (пусто, если выключено). */
     private grammarDiagnostics(text: string): Array<{ from: number; to: number; message: string; replacement?: string }> {
         if (!this.morphology || !this.settings.liveGrammar) return [];
@@ -450,7 +469,12 @@ export default class SpellcheckerPlugin extends Plugin {
         raw: string,
         ranges: ReadonlyArray<IgnoredRange>,
     ): Array<{ from: number; to: number; message: string; replacement?: string }> {
-        return checkTextStyle(raw, this.settings.styleRules)
+        if (this.styleSessionDisabled) return [];
+        const issues = [
+            ...checkTextStyle(raw, this.settings.styleRules),
+            ...(this.settings.checkLexical ? checkLexical(raw) : []),
+        ];
+        return issues
             .filter((issue) => !intersectsIgnored(issue.from, issue.to, ranges))
             .map((issue) => ({
                 from: issue.from,

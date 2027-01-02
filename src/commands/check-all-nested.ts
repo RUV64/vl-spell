@@ -66,7 +66,8 @@ async function prepare(plugin: SpellcheckerPlugin): Promise<boolean> {
 
 /** Прогоняет проверку и автоисправления по списку файлов, пишет отчёт. */
 async function runCheck(plugin: SpellcheckerPlugin, targetFiles: TFile[]): Promise<void> {
-    new Notice(t('notices.startCheck', { count: targetFiles.length }));
+    // Уведомление-«прогресс»: живёт до конца проверки, обновляет текст.
+    const progress = new Notice(t('notices.startCheck', { count: targetFiles.length }), 0);
     let checkedCount = 0;
     let errorCount = 0;
     const report: string[] = [];
@@ -106,13 +107,14 @@ async function runCheck(plugin: SpellcheckerPlugin, targetFiles: TFile[]): Promi
         }
 
         checkedCount++;
-        if (checkedCount % 10 === 0) {
-            new Notice(t('notices.progress', { done: checkedCount, total: targetFiles.length }));
+        if (checkedCount % 10 === 0 || checkedCount === targetFiles.length) {
+            progress.setMessage(t('notices.progress', { done: checkedCount, total: targetFiles.length }));
             // Даём UI перерисоваться, не блокируя event loop надолго.
             await new Promise((r) => window.setTimeout(r, 0));
         }
     }
 
+    progress.hide();
     new Notice(t('notices.done', { checked: checkedCount, errors: errorCount }));
 
     if (report.length > 0) {
