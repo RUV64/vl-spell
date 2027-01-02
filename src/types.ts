@@ -74,7 +74,8 @@ export type GrammarRuleId =
     | 'punctuation-gerund'
     | 'punctuation-homogeneous'
     | 'punctuation-participle'
-    | 'punctuation-address';
+    | 'punctuation-address'
+    | 'punctuation-dash';
 
 /** Включённые правила грамматики. */
 export type GrammarRules = Record<GrammarRuleId, boolean>;
@@ -135,6 +136,7 @@ export const DEFAULT_SETTINGS: SpellcheckerSettings = {
         'punctuation-homogeneous': true,
         'punctuation-participle': true,
         'punctuation-address': true,
+        'punctuation-dash': true,
     },
     styleRules: {
         'double-space': true,

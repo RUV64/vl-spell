@@ -421,6 +421,46 @@ test("грамматика: обращение в начале предложе�
     );
 });
 
+test("грамматика: деепричастный оборот закрывается запятой", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    for (const text of ["Напевая песню он шёл.", "Он, напевая песню шёл."]) {
+        const g = checkGrammar(morph, text).find((i) => i.kind === "punctuation-gerund");
+        assert.ok(g, text);
+        assert.deepEqual(g!.replacements, [", "]);
+    }
+    assert.ok(
+        !checkGrammar(morph, "Напевая песню, он шёл.").some((i) => i.kind === "punctuation-gerund"),
+    );
+});
+
+test("грамматика: тире в «X — это Y»", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const dash = checkGrammar(morph, "Москва это город.").find((i) => i.kind === "punctuation-dash");
+    assert.ok(dash, JSON.stringify(checkGrammar(morph, "Москва это город.")));
+    assert.deepEqual(dash!.replacements, [" — "]);
+
+    for (const text of ["Он это сделал.", "Это город."]) {
+        assert.ok(
+            !checkGrammar(morph, text).some((i) => i.kind === "punctuation-dash"),
+            `ложное срабатывание: "${text}"`,
+        );
+    }
+});
+
+test("грамматика: причастный оборот со сказуемым-прилагательным", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const part = checkGrammar(morph, "Дом стоящий на углу красив.").find((i) => i.kind === "punctuation-participle");
+    assert.ok(part, JSON.stringify(checkGrammar(morph, "Дом стоящий на углу красив.")));
+    assert.deepEqual(part!.replacements, [", стоящий на углу, "]);
+});
+
+test("грамматика: предлог с местоимением-прилагательным", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    assert.ok(
+        !checkGrammar(morph, "у моего дома").some((i) => i.kind === "agreement-prep-noun"),
+    );
+});
+
 test("грамматика: причастный оборот перед союзом", { skip: !hasData }, () => {
     const morph = createMorphAnalyzer(loadData());
     const issues = checkGrammar(morph, "Он взял книгу написанную вчера и ушёл.");

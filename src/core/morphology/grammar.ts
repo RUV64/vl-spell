@@ -39,7 +39,8 @@ export type GrammarKind =
     | 'punctuation-gerund'
     | 'punctuation-homogeneous'
     | 'punctuation-participle'
-    | 'punctuation-address';
+    | 'punctuation-address'
+    | 'punctuation-dash';
 
 /** Найденная проблема. */
 export interface GrammarIssue {
@@ -308,7 +309,7 @@ function checkPrepositionCase(morph: MorphAnalyzer, text: string, tokens: Token[
             }
             const p = parsesOf(morph, words[j].text);
             if (hasPos(p, 'NOUN')) break;
-            if (hasPos(p, 'ADJF') || hasPos(p, 'PRTF')) {
+            if (hasPos(p, 'ADJF') || hasPos(p, 'PRTF') || hasPos(p, 'NPRO')) {
                 modifiers.push(words[j]);
                 j++;
                 continue;
@@ -334,7 +335,7 @@ function checkPrepositionCase(morph: MorphAnalyzer, text: string, tokens: Token[
         const replacements = phrase.map((token, idx) => {
             if (idx === phrase.length - 1) return matchCase(token.text, newNoun.word);
             const forms = parsesOf(morph, token.text)
-                .filter((p) => p.tag.pos === 'ADJF' || p.tag.pos === 'PRTF')
+                .filter((p) => p.tag.pos === 'ADJF' || p.tag.pos === 'PRTF' || p.tag.pos === 'NPRO')
                 .map((a) => morph.inflect(a, requiredAdj)?.word)
                 .filter((w): w is string => Boolean(w) && w !== token.text);
             return forms.length ? matchCase(token.text, forms[0]) : token.text;
@@ -691,6 +692,47 @@ function checkAddress(morph: MorphAnalyzer, tokens: Token[], text: string): Gram
     return issues;
 }
 
+// ─── Пунктуация: тире в «X — это Y» ─────────────────────────────────
+
+/**
+ * Тире перед указательным «это» между подлежащим и сказуемым-существительным
+ * («Москва это город» → «Москва — это город»).
+ *
+ * Глагол после «это» означает дополнение, а не сказуемое-существительное
+ * («Иван это сделал»), тогда тире не ставится.
+ */
+function checkDash(morph: MorphAnalyzer, tokens: Token[], text: string): GrammarIssue[] {
+    const issues: GrammarIssue[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (!token.isWord || token.text.toLowerCase() !== 'это') continue;
+        if (atSentenceStart(tokens, i)) continue;
+        if (!hasPos(parsesOf(morph, token.text), 'NPRO')) continue;
+
+        const prev = prevMeaningfulIndex(tokens, i);
+        if (prev < 0 || !tokens[prev].isWord || !spaceGap(text, tokens[prev], token)) continue;
+        const prevP = parsesOf(morph, tokens[prev].text);
+        if (!hasPos(prevP, 'NOUN') || !prevP.some((x) => x.tag.grammemes.has('nomn'))) continue;
+
+        const next = nextMeaningfulIndex(tokens, i);
+        if (next < 0 || !tokens[next].isWord || !spaceGap(text, token, tokens[next])) continue;
+        const nextP = parsesOf(morph, tokens[next].text);
+        if (hasPos(nextP, 'VERB')) continue;
+        if (!['NOUN', 'ADJF', 'NPRO', 'NUMR'].some((p) => hasPos(nextP, p))) continue;
+
+        issues.push({
+            from: tokens[prev].to,
+            to: token.from,
+            kind: 'punctuation-dash',
+            messageKey: 'grammar.dash',
+            params: { word: token.text },
+            word: token.text,
+            replacements: [' — '],
+        });
+    }
+    return issues;
+}
+
 // ─── Пунктуация: обособление деепричастия ───────────────────────────
 
 /**
@@ -710,14 +752,38 @@ function checkGerund(morph: MorphAnalyzer, text: string, tokens: Token[]): Gramm
         if (!hasPos(parsesOf(morph, token.text), 'GRND')) continue;
 
         const prev = prevMeaningfulIndex(tokens, i);
-        if (prev < 0) continue; // начало предложения — оборот уже отделён
-        const prevToken = tokens[prev];
-        if (!prevToken.isWord) continue; // запятая/тире/скобка — уже отделено
-        if (prevToken.text.toLowerCase() === 'не') continue; // «не спеша»
-        if (!spaceGap(text, prevToken, token)) continue; // перенос строки
+        const prevIsComma = prev >= 0 && tokens[prev].text === ',';
+        if (prev >= 0 && tokens[prev].isWord && tokens[prev].text.toLowerCase() === 'не') continue;
 
+        const atStart = atSentenceStart(tokens, i);
+
+        // Оборот в начале предложения или после запятой — нужна ЗАКРЫВАЮЩАЯ
+        // запятая перед главной частью («Напевая песню он шёл» → «…, он шёл»).
+        if (atStart || prevIsComma) {
+            const boundary = gerundBoundary(morph, tokens, i);
+            if (boundary < 0 || boundary >= tokens.length) continue;
+            const bt = tokens[boundary];
+            if (!bt.isWord) continue; // уже пунктуация (в т.ч. запятая)
+            const end = prevMeaningfulIndex(tokens, boundary);
+            if (end < i) continue;
+            if (!spaceGap(text, tokens[end], bt)) continue;
+            issues.push({
+                from: tokens[end].to,
+                to: bt.from,
+                kind: 'punctuation-gerund',
+                messageKey: 'grammar.gerundClose',
+                params: { word: token.text },
+                word: token.text,
+                replacements: [', '],
+            });
+            continue;
+        }
+
+        // Середина фразы после слова — нужна ОТКРЫВАЮЩАЯ запятая.
+        if (prev < 0 || !tokens[prev].isWord) continue;
+        if (!spaceGap(text, tokens[prev], token)) continue;
         issues.push({
-            from: prevToken.to,
+            from: tokens[prev].to,
             to: token.from,
             kind: 'punctuation-gerund',
             messageKey: 'grammar.gerund',
@@ -727,6 +793,28 @@ function checkGerund(morph: MorphAnalyzer, text: string, tokens: Token[]): Gramm
         });
     }
     return issues;
+}
+
+/**
+ * Начало главной части после деепричастного оборота: подлежащее (NPRO/NOUN в
+ * им. падеже) перед сказуемым или само сказуемое; иначе — знак/конец.
+ * Возвращает индекс токена главной части или `tokens.length`.
+ */
+function gerundBoundary(morph: MorphAnalyzer, tokens: Token[], i: number): number {
+    for (let k = i + 1; k < tokens.length; k++) {
+        const tk = tokens[k];
+        if (tk.isSpace) continue;
+        if (!tk.isWord) return k;
+        const p = parsesOf(morph, tk.text);
+        if (hasPos(p, 'VERB') || hasPos(p, 'ADJS') || hasPos(p, 'PRTS')) return k;
+        if ((hasPos(p, 'NPRO') || hasPos(p, 'NOUN')) && p.some((x) => x.tag.grammemes.has('nomn'))) {
+            const nx = nextMeaningfulIndex(tokens, k);
+            if (nx >= 0 && tokens[nx].isWord && hasPos(parsesOf(morph, tokens[nx].text), 'VERB')) {
+                return k;
+            }
+        }
+    }
+    return tokens.length;
 }
 
 // ─── Пунктуация: обособление причастного оборота ────────────────────
@@ -761,7 +849,12 @@ function participleBoundary(
         const tk = tokens[k];
         if (tk.isSpace) continue;
         if (!tk.isWord) return { index: k, kind: 'punct', text: tk.text };
-        if (hasPos(parsesOf(morph, tk.text), 'VERB')) return { index: k, kind: 'verb', text: tk.text };
+        const p = parsesOf(morph, tk.text);
+        // Сказуемое главной части: финитный глагол или краткая форма
+        // (прилагательное/причастие) — они завершают оборот.
+        if (hasPos(p, 'VERB') || hasPos(p, 'ADJS') || hasPos(p, 'PRTS')) {
+            return { index: k, kind: 'verb', text: tk.text };
+        }
     }
     return { index: tokens.length, kind: 'end', text: '' };
 }
@@ -849,6 +942,7 @@ export function checkGrammar(
         ...checkHomogeneous(morph, tokens, text),
         ...checkParticiple(morph, text, tokens),
         ...checkAddress(morph, tokens, text),
+        ...checkDash(morph, tokens, text),
     ];
     // Убираем наложения (одна и та же позиция — одно сообщение).
     const seen = new Set<string>();

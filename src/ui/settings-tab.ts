@@ -224,6 +224,18 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                         }));
                 },
             },
+            {
+                name: t('settings.grammarRule.dash.name'),
+                desc: t('settings.grammarRule.dash.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.grammarRules['punctuation-dash'])
+                        .onChange((value) => {
+                            this.plugin.settings.grammarRules['punctuation-dash'] = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
+                        }));
+                },
+            },
 
             // ─── Проверки оформления ────────────────────────────────────
             {
