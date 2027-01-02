@@ -31,10 +31,11 @@ function currentCollections(plugin: SpellcheckerPlugin): PersistedCollections {
     };
 }
 
-/** Записывает пользовательские словари в файл обмена. */
+/** Записывает пользовательские словари и настройки в файл обмена. */
 export async function exportDictionaries(plugin: SpellcheckerPlugin): Promise<void> {
     try {
-        const json = JSON.stringify(currentCollections(plugin), null, 2);
+        const payload = { ...currentCollections(plugin), settings: plugin.settings };
+        const json = JSON.stringify(payload, null, 2);
         await plugin.app.vault.adapter.write(DICTIONARIES_FILE, json);
         new Notice(t('notices.dictExported', { file: DICTIONARIES_FILE }));
     } catch (e) {
@@ -57,7 +58,10 @@ export async function importDictionaries(plugin: SpellcheckerPlugin): Promise<vo
             ignoredWords: normalizeWordList(raw.ignoredWords),
             autoReplacements: normalizeAutoReplacements(raw.autoReplacements),
         });
+        plugin.applyImportedSettings(raw.settings);
         await plugin.replaceCollections(merged);
+        plugin.refreshLocale();
+        await plugin.reinitAndReload();
         new Notice(t('notices.dictImported'));
     } catch (e) {
         console.error('[Spellchecker] Не удалось импортировать словари', e);

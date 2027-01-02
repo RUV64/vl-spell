@@ -175,7 +175,7 @@
   "pos.unknown": "неизвестно",
   "settings.dictionaries.info": "Словарь, исключения и автозамены хранятся в {file}. Основной словарь вшит в плагин: {status}.",
   "settings.dictionaries.io.name": "Перенос словарей",
-  "settings.dictionaries.io.desc": "Экспорт и импорт (объединение) пользовательских словарей через файл vl-spell-dictionaries.json в корне хранилища.",
+  "settings.dictionaries.io.desc": "Экспорт и импорт пользовательских словарей и настроек через файл vl-spell-dictionaries.json в корне хранилища (словари объединяются).",
   "settings.dictionaries.export": "Экспорт",
   "settings.dictionaries.import": "Импорт",
   "notices.dictExported": "Словари сохранены в «{file}».",

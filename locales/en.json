@@ -175,7 +175,7 @@
   "pos.unknown": "unknown",
   "settings.dictionaries.info": "Dictionary, exceptions and auto-replacements are stored in {file}. The main dictionary is embedded in the plugin: {status}.",
   "settings.dictionaries.io.name": "Move dictionaries",
-  "settings.dictionaries.io.desc": "Export and import (merge) user dictionaries via vl-spell-dictionaries.json in the vault root.",
+  "settings.dictionaries.io.desc": "Export and import user dictionaries and settings via vl-spell-dictionaries.json in the vault root (dictionaries are merged).",
   "settings.dictionaries.export": "Export",
   "settings.dictionaries.import": "Import",
   "notices.dictExported": "Dictionaries saved to “{file}”.",

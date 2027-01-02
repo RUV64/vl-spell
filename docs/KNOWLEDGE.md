@@ -14,7 +14,7 @@
 - **Репозиторий:** `~/Документы/vl-spell` (перенесён из монорепо
   `obsidian-plugins/ruspellob`; см. §9).
 - **id / имя:** `vl-spell` / «VL Spell»
-- **Версия:** `manifest.json` (**2.13.0**); minAppVersion **1.13.0**
+- **Версия:** `manifest.json` (**2.14.0**); minAppVersion **1.13.0**
 - **Тесты:** 179 (ядро без Obsidian)
 
 ## 2. Команды
@@ -272,6 +272,7 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
 | 2027‑01‑02 | **Директивы и зоны** (`core/ignore-zones.ts`: `vl-spell:disable/enable/disable-line/disable-next-line`, regex-`ignorePatterns`, `maskWithRanges`/`mergeRanges`); грамматика: **управление** (`government`), **«-ться»** (`verb-tsya`), коллокации; доп. слова расширены (~210). **Релиз 2.11.0**; тестов — 172. |
 | 2027‑01‑02 | **Директивы `words`/`ignore`**; настройки `words`/`flagWords` (`core.userWords`/`core.flagWords`); **словари-файлы `.dic`/`.txt`** из папки `vl-spell-dicts` (`core/dic-words.ts`, команда «Перезагрузить»). **Релиз 2.12.0**; тестов — 175. |
 | 2027‑01‑02 | **Предсказание по окончаниям** (`core/morphology/prediction.ts`, `pnpm run prediction:build`, `assets/prediction.bin.gz` 676 КиБ): алгоритм pymorphy2 `KnownSuffixAnalyzer`; mawo Prediction‑DAWG‑и не используются (своя нумерация парадигм). Починен `pnpm run coverage`. **Релиз 2.13.0**; тестов — 179. |
+| 2027‑01‑02 | **Экспорт/импорт** переносит и **настройки** (не только словари): `applyImportedSettings` в `main`. Подготовлена карточка для каталога (`docs/community-plugins-submission.md`). **Релиз 2.14.0**. |
 
 ## 10. Лицензии
 

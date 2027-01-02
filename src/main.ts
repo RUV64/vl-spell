@@ -62,6 +62,23 @@ type DictionaryState = 'none' | 'loading' | 'ready' | 'error';
 /** Папка в хранилище с пользовательскими словарями (`.dic`/`.txt`). */
 const DICT_FOLDER = 'vl-spell-dicts';
 
+/** Булевы настройки, импортируемые из файла обмена. */
+const BOOL_SETTINGS = [
+    'liveCheck', 'liveGrammar', 'checkUppercase', 'checkWithDigits', 'checkKeyboardLayout',
+    'checkYo', 'checkLexical', 'autoLanguage', 'useAutoReplacements',
+] as const;
+
+/** Настройки-списки строк, импортируемые из файла обмена. */
+const LIST_SETTINGS = ['ignorePatterns', 'words', 'flagWords', 'grammarIgnored'] as const;
+
+/** Вливает булевы правила из `raw` в `target` (только уже существующие ключи). */
+function mergeBoolRules(target: Record<string, boolean>, raw: unknown): void {
+    if (!raw || typeof raw !== 'object') return;
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+        if (key in target && typeof value === 'boolean') target[key] = value;
+    }
+}
+
 /** Основной класс плагина Obsidian. */
 export default class SpellcheckerPlugin extends Plugin {
     /** Настройки плагина (сохраняются в ``data.json``). */
@@ -397,6 +414,29 @@ export default class SpellcheckerPlugin extends Plugin {
         this.grammarCache = null;
         await this.saveSettings();
         this.updateLiveCheck();
+    }
+
+    /**
+     * Применяет импортированные настройки (из файла обмена). Перезаписываются
+     * только известные ключи корректного типа; структуры правил вливаются.
+     */
+    applyImportedSettings(raw: unknown): void {
+        if (!raw || typeof raw !== 'object') return;
+        const rec = raw as Record<string, unknown>;
+        const s = this.settings as unknown as Record<string, unknown>;
+        for (const key of BOOL_SETTINGS) {
+            if (typeof rec[key] === 'boolean') s[key] = rec[key];
+        }
+        if (rec.language === 'ru' || rec.language === 'en' || rec.language === 'auto') {
+            this.settings.language = rec.language;
+        }
+        for (const key of LIST_SETTINGS) {
+            if (Array.isArray(rec[key])) {
+                s[key] = (rec[key] as unknown[]).filter((x) => typeof x === 'string');
+            }
+        }
+        mergeBoolRules(this.settings.grammarRules, rec.grammarRules);
+        mergeBoolRules(this.settings.styleRules, rec.styleRules);
     }
 
     /** Применяет пользовательские коллекции к ядру. */
