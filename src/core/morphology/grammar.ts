@@ -14,6 +14,7 @@
 import type { MorphAnalyzer, Parse } from './analyzer';
 import {
     CASE_GRAMMEMES,
+    COLON_TRIGGERS,
     COMMA_CONJUNCTIONS,
     GENDER_GRAMMEMES,
     GERUND_STOPWORDS,
@@ -43,6 +44,7 @@ export type GrammarKind =
     | 'punctuation-participle'
     | 'punctuation-address'
     | 'punctuation-dash'
+    | 'punctuation-colon'
     | 'verb-tsya'
     | 'government';
 
@@ -1028,6 +1030,51 @@ function checkGovernment(morph: MorphAnalyzer, text: string, tokens: Token[]): G
     return issues;
 }
 
+// ─── Пунктуация: двоеточие перед перечислением (эксперимент) ────────
+
+/**
+ * Двоеточие после обобщающего слова перед перечислением («Таковы результаты,
+ * выводы и задачи» → «Таковы: результаты, выводы и задачи»).
+ *
+ * Правило **экспериментальное** (выключено по умолчанию): надёжно отличить
+ * обобщающее слово от определения без синтаксиса нельзя. Срабатывает только
+ * для узкого списка слов и при ≥2 запятых в предложении без уже стоящего
+ * двоеточия.
+ */
+function checkColon(tokens: Token[], text: string): GrammarIssue[] {
+    const issues: GrammarIssue[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (!token.isWord || !COLON_TRIGGERS.has(token.text.toLowerCase())) continue;
+
+        const next = nextMeaningfulIndex(tokens, i);
+        if (next < 0 || !tokens[next].isWord) continue; // уже двоеточие/конец
+        if (!spaceGap(text, token, tokens[next])) continue;
+
+        let commas = 0;
+        let hasColon = false;
+        for (let k = next; k < tokens.length; k++) {
+            const tk = tokens[k];
+            if (tk.isWord || tk.isSpace) continue;
+            if (tk.text === ':') { hasColon = true; break; }
+            if (/[.!?…]/.test(tk.text)) break;
+            if (tk.text === ',') commas++;
+        }
+        if (hasColon || commas < 2) continue;
+
+        issues.push({
+            from: token.to,
+            to: tokens[next].from,
+            kind: 'punctuation-colon',
+            messageKey: 'grammar.colon',
+            params: { word: token.text },
+            word: token.text,
+            replacements: [': '],
+        });
+    }
+    return issues;
+}
+
 /** Запускает все грамматические проверки и возвращает проблемы по порядку. */
 export function checkGrammar(
     morph: MorphAnalyzer,
@@ -1050,6 +1097,7 @@ export function checkGrammar(
         ...checkDash(morph, tokens, text),
         ...checkGovernment(morph, text, tokens),
         ...checkTsya(tokens, text),
+        ...checkColon(tokens, text),
     ];
     // Убираем наложения (одна и та же позиция — одно сообщение).
     const seen = new Set<string>();

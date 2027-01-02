@@ -461,6 +461,20 @@ test("грамматика: предлог с местоимением-прил�
     );
 });
 
+test("грамматика: двоеточие перед перечислением (эксперим.)", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const text = "Таковы результаты, выводы, задачи и цели.";
+    assert.ok(
+        checkGrammar(morph, text, undefined, { "punctuation-colon": true })
+            .some((i) => i.kind === "punctuation-colon"),
+    );
+    // По умолчанию правило выключено.
+    assert.ok(
+        !checkGrammar(morph, text, undefined, { "punctuation-colon": false })
+            .some((i) => i.kind === "punctuation-colon"),
+    );
+});
+
 test("грамматика: «-тся» после модального слова", { skip: !hasData }, () => {
     const morph = createMorphAnalyzer(loadData());
     const t = checkGrammar(morph, "Он будет учится.").find((i) => i.kind === "verb-tsya");

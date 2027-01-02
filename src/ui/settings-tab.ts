@@ -242,6 +242,18 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                 },
             },
             {
+                name: t('settings.grammarRule.colon.name'),
+                desc: t('settings.grammarRule.colon.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.grammarRules['punctuation-colon'])
+                        .onChange((value) => {
+                            this.plugin.settings.grammarRules['punctuation-colon'] = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
+                        }));
+                },
+            },
+            {
                 name: t('settings.grammarRule.tsya.name'),
                 desc: t('settings.grammarRule.tsya.desc'),
                 render: (setting) => {

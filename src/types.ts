@@ -76,6 +76,7 @@ export type GrammarRuleId =
     | 'punctuation-participle'
     | 'punctuation-address'
     | 'punctuation-dash'
+    | 'punctuation-colon'
     | 'verb-tsya'
     | 'government';
 
@@ -148,6 +149,8 @@ export const DEFAULT_SETTINGS: SpellcheckerSettings = {
         'punctuation-participle': true,
         'punctuation-address': true,
         'punctuation-dash': true,
+        // Экспериментальное правило (риск ложных) — по умолчанию выключено.
+        'punctuation-colon': false,
         'verb-tsya': true,
         government: true,
     },

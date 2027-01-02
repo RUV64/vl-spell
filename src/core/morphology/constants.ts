@@ -214,6 +214,15 @@ export const GOVERNMENT_RULES: ReadonlyArray<{
     { heads: ['согласно'], wrongPrep: 'с', correctPrep: null, case: 'datv' },
 ];
 
+/**
+ * Обобщающие слова (употреблённые самостоятельно), после которых перед
+ * перечислением ожидается двоеточие. Список намеренно узкий и используется
+ * правилом, выключенным по умолчанию.
+ */
+export const COLON_TRIGGERS: ReadonlySet<string> = new Set([
+    'следующее', 'таковы', 'таков',
+]);
+
 /** Падежи в порядке проверки согласования. */
 export const CASE_GRAMMEMES: readonly string[] = ['nomn', 'gent', 'datv', 'accs', 'ablt', 'loct'];
 

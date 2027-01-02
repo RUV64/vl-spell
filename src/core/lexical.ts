@@ -118,6 +118,13 @@ const RULES: readonly LexRule[] = [
     { words: ['играют', 'значение'], replacement: 'играют роль', id: 'word-choice' },
     { words: ['представлять', 'из', 'себя'], replacement: 'представлять собой', id: 'word-choice' },
     { words: ['представляет', 'из', 'себя'], replacement: 'представляет собой', id: 'word-choice' },
+    // «иметь роль» → «играть роль» (управление/коллокация).
+    { words: ['иметь', 'роль'], replacement: 'играть роль', id: 'word-choice' },
+    { words: ['имеет', 'роль'], replacement: 'играет роль', id: 'word-choice' },
+    { words: ['имел', 'роль'], replacement: 'играл роль', id: 'word-choice' },
+    { words: ['имеют', 'роль'], replacement: 'играют роль', id: 'word-choice' },
+    { words: ['делать', 'роль'], replacement: 'играть роль', id: 'word-choice' },
+    { words: ['делает', 'роль'], replacement: 'играет роль', id: 'word-choice' },
 ];
 
 /** Собирает правила-плеоназмы из троек «два слова + замена». */
