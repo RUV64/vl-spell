@@ -82,7 +82,10 @@ if (versions[manifest.version] !== manifest.minAppVersion) {
 }
 
 // ─── Ассеты, вшиваемые в main.js ─────────────────────────────────────
-for (const name of ['assets/ru_RU.aff.gz', 'assets/ru_RU.dic.gz', 'assets/ru_freq.txt.gz']) {
+for (const name of [
+	'assets/ru_RU.aff.gz', 'assets/ru_RU.dic.gz', 'assets/en_US.aff.gz', 'assets/en_US.dic.gz',
+	'assets/ru_freq.txt.gz', 'assets/surnames.txt.gz', 'assets/extra.txt.gz', 'assets/prediction.bin.gz',
+]) {
 	if (!existsSync(join(root, name))) fail(`нет вшиваемого ассета: ${name}`);
 }
 

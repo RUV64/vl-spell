@@ -47,6 +47,12 @@ export const PREDICTION_SCORE = 0.5;
 /** Оценка уверенности «неизвестного» разбора. */
 export const UNKNOWN_SCORE = 0.3;
 
+/** Максимальная длина окончания для предсказания (pymorphy2). */
+export const PREDICTION_MAX_SUFFIX = 5;
+
+/** Множитель score для предсказанных разборов (pymorphy2). */
+export const PREDICTION_SUFFIX_SCORE = 0.5;
+
 /** Минимальная длина слова для предсказания. */
 export const MIN_WORD_LENGTH = 4;
 

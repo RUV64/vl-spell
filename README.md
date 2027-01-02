@@ -181,6 +181,7 @@ pnpm run freq:fetch          # частотный список подсказо�
 pnpm run surnames:fetch      # список фамилий
 pnpm run surnames:build      # сжать словарь фамилий
 pnpm run extra:build         # собрать список доп. слов
+pnpm run prediction:build    # собрать таблицу предсказаний (по words.dawg)
 pnpm run morph:fetch         # данные для словоформ
 pnpm run dev                 # сборка в режиме наблюдения
 pnpm run build               # релизная сборка (+ zip)

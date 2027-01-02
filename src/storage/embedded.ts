@@ -13,8 +13,10 @@ import enDicGzip from '../../assets/en_US.dic.gz';
 import freqGzip from '../../assets/ru_freq.txt.gz';
 import surnamesGzip from '../../assets/surnames.txt.gz';
 import extraGzip from '../../assets/extra.txt.gz';
+import predictionGzip from '../../assets/prediction.bin.gz';
 import type { DictionaryFiles } from '../core/hunspell';
 import { WordIndex } from '../core/word-index';
+import { PredictionTable } from '../core/morphology/prediction';
 
 let cached: DictionaryFiles | null = null;
 let cachedEnglish: DictionaryFiles | null = null;
@@ -46,6 +48,19 @@ export function embeddedExtraWords(): WordIndex {
         cachedExtra = WordIndex.fromFrontCoded(strFromU8(gunzipSync(extraGzip)));
     }
     return cachedExtra;
+}
+
+let cachedPrediction: PredictionTable | null = null;
+
+/**
+ * Вшитая таблица предсказаний для неизвестных слов (алгоритм pymorphy2),
+ * собрана `scripts/build-prediction.mjs` из `data/morph/words.dawg`.
+ */
+export function embeddedPrediction(): PredictionTable {
+    if (!cachedPrediction) {
+        cachedPrediction = PredictionTable.fromBytes(gunzipSync(predictionGzip));
+    }
+    return cachedPrediction;
 }
 
 /** Возвращает основной словарь Hunspell (аффиксы + словарь) в виде текста. */

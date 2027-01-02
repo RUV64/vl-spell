@@ -14,8 +14,8 @@
 - **Репозиторий:** `~/Документы/vl-spell` (перенесён из монорепо
   `obsidian-plugins/ruspellob`; см. §9).
 - **id / имя:** `vl-spell` / «VL Spell»
-- **Версия:** `manifest.json` (**2.12.0**); minAppVersion **1.13.0**
-- **Тесты:** 175 (ядро без Obsidian)
+- **Версия:** `manifest.json` (**2.13.0**); minAppVersion **1.13.0**
+- **Тесты:** 179 (ядро без Obsidian)
 
 ## 2. Команды
 
@@ -68,6 +68,7 @@ pnpm run deploy         # скопировать в vault (~/Документы/
 | `core/morphology/tag.ts` | тег OpenCorpora |
 | `core/morphology/dictionary.ts` | парадигмы, тег/стем/нормальная форма |
 | `core/morphology/analyzer.ts` | `parse/getLexeme/inflect`, предсказание |
+| `core/morphology/prediction.ts` | таблица предсказаний по окончаниям (pymorphy2) |
 | `core/morphology/suggest.ts` | `reshapeSuggestions` (подсказки в форме) |
 | `core/morphology/user-entry.ts` | форма слова для словаря (основа+характеристики) |
 | `core/morphology/grammar.ts` | `checkGrammar` (грамматические проверки) |
@@ -167,6 +168,9 @@ pnpm run deploy         # скопировать в vault (~/Документы/
   791 129 форм) — `pnpm run surnames:fetch` (`danakt/russian-words`, MIT) +
   `pnpm run surnames:build` (вычитает известное словарю/морфологии, кодирует).
   Версионируется, вшивается в `main.js`.
+- **Таблица предсказаний** (`assets/prediction.bin.gz`, ~676 КиБ) — `pnpm run
+  prediction:build` из `data/morph/words.dawg` (front-coding окончаний + записи
+  `[count,para,idx]`). Вшита в `main.js`; подключается при загрузке морфологии.
 - **Доп. слова** (`assets/extra.txt.gz`, ~1 КиБ; ~210 форм) — курируемый
   `scripts/extra-words.txt` + `pnpm run extra:build` (неологизмы/аббревиатуры/
   имена, которых нет в словаре/морфологии). Общий сборщик — `scripts/build-word-asset.mjs`.
@@ -211,10 +215,14 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
   коллекции (словарь, исключения, автозамены) в одном файле плагина; создаётся
   при первом запуске.
 - **Совместимость не поддерживаем**: `minAppVersion` 1.13.0 (декларативные настройки).
-- **Prediction‑DAWG `mawo-pymorphy3` не используется** — нестандартный 8‑байтовый
-  формат; предсказание неизвестных слов — эвристика по словарю (перенос парадигмы
-  по окончанию, приоритет продуктивных частей речи и **сродство окончания и части
-  речи** — `endingAffinity` в `analyzer.ts`).
+- **Предсказание неизвестных слов** — своя **таблица окончаний** (`core/morphology/
+  prediction.ts`), собранная из `words.dawg` (`pnpm run prediction:build`) по
+  алгоритму pymorphy2 `KnownSuffixAnalyzer`. Штатные Prediction‑DAWG‑и
+  `mawo-pymorphy3` **не используются**: их запись 8‑байтовая `(prefix_id, count,
+  para_id, idx)` и, судя по данным, опирается на **свою нумерацию парадигм**
+  (парадигмы слов в ней не совпадают с `paradigms.array`); к тому же сама
+  `mawo-pymorphy3` их не читает. Резерв — эвристика `endingAffinity` в `analyzer.ts`
+  (когда таблицы нет).
 - **Морфология — отдельный ассет** (не в релизе плагина).
 - **Сборка/eslint/CI** — по образцу `rutypograph-ob` (`esbuild.config.mjs` с
   production‑флагом, oxlint + eslint‑obsidianmd, GitHub Actions).
@@ -263,6 +271,7 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
 | 2027‑01‑02 | **Доп. слова** (`assets/extra.txt.gz`, 154 формы): неологизмы/аббревиатуры/имена (`scripts/extra-words.txt`, `pnpm run extra:build`). Индекс обобщён в `core/word-index.ts` (`WordIndex`), общий сборщик `scripts/build-word-asset.mjs`. **Релиз 2.10.0**; тестов — 164. |
 | 2027‑01‑02 | **Директивы и зоны** (`core/ignore-zones.ts`: `vl-spell:disable/enable/disable-line/disable-next-line`, regex-`ignorePatterns`, `maskWithRanges`/`mergeRanges`); грамматика: **управление** (`government`), **«-ться»** (`verb-tsya`), коллокации; доп. слова расширены (~210). **Релиз 2.11.0**; тестов — 172. |
 | 2027‑01‑02 | **Директивы `words`/`ignore`**; настройки `words`/`flagWords` (`core.userWords`/`core.flagWords`); **словари-файлы `.dic`/`.txt`** из папки `vl-spell-dicts` (`core/dic-words.ts`, команда «Перезагрузить»). **Релиз 2.12.0**; тестов — 175. |
+| 2027‑01‑02 | **Предсказание по окончаниям** (`core/morphology/prediction.ts`, `pnpm run prediction:build`, `assets/prediction.bin.gz` 676 КиБ): алгоритм pymorphy2 `KnownSuffixAnalyzer`; mawo Prediction‑DAWG‑и не используются (своя нумерация парадигм). Починен `pnpm run coverage`. **Релиз 2.13.0**; тестов — 179. |
 
 ## 10. Лицензии
 

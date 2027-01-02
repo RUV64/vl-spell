@@ -14,11 +14,14 @@ import { Dictionary, ParadigmForm } from './dictionary';
 import { Tag } from './tag';
 import { ReplaceMap, WordsDawg } from './dawg';
 import { endingAffinity } from './endings';
+import { PredictionTable } from './prediction';
 import {
     MIN_WORD_LENGTH,
     POS_PRIORITY,
     PREDICTION_LENGTHS,
+    PREDICTION_MAX_SUFFIX,
     PREDICTION_SCORE,
+    PREDICTION_SUFFIX_SCORE,
     PROBE_STEMS,
     UNKNOWN_SCORE,
 } from './constants';
@@ -41,6 +44,12 @@ export interface Parse {
 
 /** Морфологический анализатор. */
 export class MorphAnalyzer {
+    /**
+     * Таблица предсказаний (необязательно). Если задана — используется
+     * алгоритм pymorphy2 `KnownSuffixAnalyzer`; иначе — эвристика.
+     */
+    public predictionTable: PredictionTable | null = null;
+
     constructor(
         private readonly dict: Dictionary,
         private readonly words: WordsDawg,
@@ -94,6 +103,12 @@ export class MorphAnalyzer {
     private predict(word: string): Parse[] {
         if (word.length < MIN_WORD_LENGTH) return [];
 
+        // Данные предсказаний (pymorphy2 KnownSuffixAnalyzer), если доступны.
+        if (this.predictionTable) {
+            const predicted = this.predictBySuffix(word);
+            if (predicted.length) return predicted;
+        }
+
         let best: { paraId: number; idx: number; tag: Tag; score: number } | null = null;
 
         for (const len of PREDICTION_LENGTHS) {
@@ -122,6 +137,40 @@ export class MorphAnalyzer {
         }
 
         return best ? [this.buildPredicted(word, best.paraId, best.idx, best.tag)] : [];
+    }
+
+    /**
+     * Предсказание по таблице окончаний (pymorphy2 `KnownSuffixAnalyzer`):
+     * берём **самое длинное** известное окончание, для него строим разборы
+     * (только продуктивные), частотой нормируем score.
+     */
+    private predictBySuffix(word: string): Parse[] {
+        const table = this.predictionTable;
+        if (!table) return [];
+        const lower = word.toLowerCase();
+        const maxLen = Math.min(PREDICTION_MAX_SUFFIX, lower.length);
+
+        for (let i = maxLen; i >= 1; i--) {
+            const records = table.lookup(lower.slice(lower.length - i));
+            if (!records.length) continue;
+
+            const candidates: Array<{ cnt: number; para: number; idx: number; tag: Tag }> = [];
+            let total = 1;
+            for (const [cnt, para, idx] of records) {
+                const tag = this.dict.buildTag(para, idx);
+                if (!tag.isProductive()) continue;
+                total += cnt;
+                candidates.push({ cnt, para, idx, tag });
+            }
+            if (!candidates.length) continue;
+
+            return candidates.map(({ cnt, para, idx, tag }) => {
+                const parse = this.buildPredicted(lower, para, idx, tag);
+                parse.score = (cnt / total) * PREDICTION_SUFFIX_SCORE;
+                return parse;
+            });
+        }
+        return [];
     }
 
     /** Строит предсказанный разбор `word` по парадигме (paraId, idx). */

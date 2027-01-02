@@ -66,13 +66,19 @@ function scaffoldStart(scriptUrl) {
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
-await esbuild.build({ entryPoints: collectTs(join(root, 'src')), outdir: join(out, 'src'), platform: 'node', format: 'cjs', logLevel: 'error' });
-await esbuild.build({ entryPoints: collectTs(join(root, 'tests')).filter((f) => f.endsWith('.test.ts')), outdir: join(out, 'tests'), platform: 'node', format: 'cjs', logLevel: 'error' });
+await esbuild.build({ entryPoints: collectTs(join(root, 'src')), outdir: join(out, 'src'), platform: 'node', format: 'cjs', logLevel: 'error', loader: { '.gz': 'binary' } });
+await esbuild.build({ entryPoints: collectTs(join(root, 'tests')).filter((f) => f.endsWith('.test.ts')), outdir: join(out, 'tests'), platform: 'node', format: 'cjs', logLevel: 'error', loader: { '.gz': 'binary' } });
 // Локали нужны скомпилированному i18n (JSON импортируется в рантайме, без бандла).
 cpSync(join(root, 'locales'), join(out, 'locales'), { recursive: true });
+// Сжатые ассеты (assets/*.gz) — импортируются модулями; копируем и учим Node их читать.
+cpSync(join(root, 'assets'), join(out, 'assets'), { recursive: true });
 
 const testFiles = readdirSync(join(out, 'tests')).filter((f) => f.endsWith('.test.js'));
-writeFileSync(join(out, 'run.cjs'), testFiles.map((f) => `require('./tests/${f}');`).join('\n') + '\n');
+const prelude = [
+    "const fs = require('fs');",
+    "require.extensions['.gz'] = (module, filename) => { module.exports = fs.readFileSync(filename); };",
+].join('\n');
+writeFileSync(join(out, 'run.cjs'), prelude + '\n' + testFiles.map((f) => `require('./tests/${f}');`).join('\n') + '\n');
 
 execFileSync('node', [join(out, 'run.cjs')], { cwd: root, env: { ...process.env, NODE_V8_COVERAGE: rawDir }, stdio: 'ignore' });
 

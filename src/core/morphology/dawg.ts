@@ -276,6 +276,25 @@ export class RecordDawg {
         return res;
     }
 
+    /**
+     * Перечисляет все записи словаря: `word` и сырой payload (расшифрованный
+     * из base64). Порт обхода completion‑ключей через `Completer`.
+     */
+    *iterateRecords(): Generator<{ word: string; payload: Uint8Array }> {
+        if (!this.guide) return;
+        const completer = new Completer(this.dic, this.guide);
+        completer.start(DawgDictionary.ROOT);
+        const decoder = new TextDecoder();
+        const wordBytes: number[] = [];
+        while (completer.next()) {
+            const sep = completer.key.indexOf(PAYLOAD_SEPARATOR);
+            if (sep < 0) continue;
+            wordBytes.length = 0;
+            for (let i = 0; i < sep; i++) wordBytes.push(completer.key[i]);
+            yield { word: decoder.decode(Uint8Array.from(wordBytes)), payload: base64ToBytes(completer.key.slice(sep + 1)) };
+        }
+    }
+
     /** «Похожие» ключи (без payload) — порт `DAWG._similar_keys`. */
     similarKeys(key: string, replaces: ReplaceMap): string[] {
         const chars = Array.from(key);

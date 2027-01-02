@@ -13,6 +13,7 @@ import {
     type MorphologyData,
 } from '../core/morphology';
 import { MORPH_FILES as FILES } from './constants';
+import { embeddedPrediction } from './embedded';
 
 async function readBinary(app: App, path: string): Promise<Uint8Array> {
     const adapter = app.vault.adapter as unknown as {
@@ -43,7 +44,14 @@ export async function loadMorphology(app: App, morphDir: string): Promise<MorphA
             grammemes: JSON.parse(await app.vault.adapter.read(`${morphDir}/${FILES.grammemes}`)),
             meta,
         };
-        return createMorphAnalyzer(data);
+        const analyzer = createMorphAnalyzer(data);
+        // Таблица предсказаний для неизвестных слов (если вшита в сборку).
+        try {
+            analyzer.predictionTable = embeddedPrediction();
+        } catch (e) {
+            console.error('[Spellchecker] Не удалось загрузить таблицу предсказаний', e);
+        }
+        return analyzer;
     } catch (e) {
         console.error('[Spellchecker] Не удалось загрузить морфологию', e);
         return null;
