@@ -14,7 +14,7 @@
 - **Репозиторий:** `~/Документы/vl-spell` (перенесён из монорепо
   `obsidian-plugins/ruspellob`; см. §9).
 - **id / имя:** `vl-spell` / «VL Spell»
-- **Версия:** `manifest.json` (**2.15.0**); minAppVersion **1.13.0**
+- **Версия:** `manifest.json` (**2.16.0**); minAppVersion **1.13.0**
 - **Тесты:** 183 (ядро без Obsidian)
 
 ## 2. Команды
@@ -107,7 +107,9 @@ pnpm run deploy         # скопировать в vault (~/Документы/
 - **Live‑линтер**: орфография (`error`) + грамматика (`warning`) с быстрым
   фиксом (lint‑action «Исправить»). Настройка `liveGrammar`. Текст перед
   проверкой маскируется (`core/mask.ts`): код, ссылки, frontmatter и HTML
-  не проверяются (замена той же длины → позиции диагностик валидны).
+  не проверяются (замена той же длины → позиции диагностик валидны). Для
+  документов > 150 000 символов проверяются только **видимые участки** (+ запас
+  1500), задержка линтера 500 мс.
 - **Зоны/директивы** (`core/ignore-zones.ts`): `<!-- vl-spell:disable -->…
   `enable`, `disable-line`/`disable-next-line`; пользовательские regex-паттерны
   (`ignorePatterns`, аналог `cSpell:ignoreRegExp`). Диапазоны добавляются к
@@ -274,6 +276,7 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
 | 2027‑01‑02 | **Предсказание по окончаниям** (`core/morphology/prediction.ts`, `pnpm run prediction:build`, `assets/prediction.bin.gz` 676 КиБ): алгоритм pymorphy2 `KnownSuffixAnalyzer`; mawo Prediction‑DAWG‑и не используются (своя нумерация парадигм). Починен `pnpm run coverage`. **Релиз 2.13.0**; тестов — 179. |
 | 2027‑01‑02 | **Экспорт/импорт** переносит и **настройки** (не только словари): `applyImportedSettings` в `main`. Подготовлена карточка для каталога (`docs/community-plugins-submission.md`). **Релиз 2.14.0**. |
 | 2027‑01‑02 | **Двоеточие перед перечислением** (`punctuation-colon`, эксперим., выкл. по умолчанию, `COLON_TRIGGERS`); коллокации «иметь/делать роль» → «играть роль». **Релиз 2.15.0**; тестов — 183. |
+| 2027‑01‑02 | **Live‑проверка больших файлов** (`editor/linter-controller.ts`): документы > 150k символов — только видимые участки (+1500), `lintSlice`, дедуп; задержка линтера 500 мс. **Релиз 2.16.0**. |
 
 ## 10. Лицензии
 

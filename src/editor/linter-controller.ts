@@ -23,7 +23,7 @@ import { SpellcheckerCore } from "../core/spellchecker-core";
 import { ignoredRanges, maskWithRanges, mergeRanges, type IgnoredRange } from "../core/mask";
 import { parseDirectives } from "../core/ignore-zones";
 import { isProbablyRussian } from "../core/language";
-import { collectLintItems } from "./lint-items";
+import { collectLintItems, type LintItem } from "./lint-items";
 import { t } from "../i18n";
 
 /**
@@ -39,6 +39,11 @@ export const dictionaryVersionEffect = StateEffect.define<number>();
  * Контроллер регистрации и обновления линтера CodeMirror.
  */
 export class LinterController {
+    /** Порог длины документа, с которого проверяем только видимые участки. */
+    private static readonly LARGE_DOC = 150_000;
+    /** Запас вокруг видимого участка (контекст токенизации/грамматики). */
+    private static readonly MARGIN = 1500;
+
     /** Текущая версия словаря/настроек (монотонно возрастает). */
     private version = 0;
 
@@ -79,6 +84,8 @@ export class LinterController {
         const source: LintSource = (view) => this.lint(view);
         this.plugin.registerEditorExtension(
             linter(source, {
+                // Небольшая задержка сглаживает набирание текста.
+                delay: 500,
                 needsRefresh: (update) =>
                     update.transactions.some(tr =>
                         tr.effects.some(e => e.is(dictionaryVersionEffect))
@@ -122,36 +129,29 @@ export class LinterController {
      */
     private lint(view: EditorView): Diagnostic[] {
         if (!this.getLiveCheck()) return [];
-        // Маскируем код, ссылки и frontmatter: их слова не проверяем.
-        // Замена сохраняет длину, поэтому позиции диагностик валидны.
         const raw = view.state.doc.toString();
-        // Зоны: код/ссылки/frontmatter + директивы + пользовательские паттерны.
-        const directives = parseDirectives(raw);
-        const ranges = mergeRanges([
-            ...ignoredRanges(raw),
-            ...directives.ranges,
-            ...this.getUserZones(raw),
-        ]);
-        const masked = maskWithRanges(raw, ranges);
 
-        // Автоопределение языка: нерусские заметки не проверяем по словарю
-        // и грамматике (оформление — языконезависимо).
-        const russian = !this.getAutoLanguage() || isProbablyRussian(masked);
+        // Большие документы проверяем только в видимых участках (+ запас),
+        // чтобы не пересчитывать весь текст на каждой правке.
+        const regions: Array<readonly [number, number]> = raw.length > LinterController.LARGE_DOC
+            ? view.visibleRanges.map((r) => [
+                Math.max(0, r.from - LinterController.MARGIN),
+                Math.min(raw.length, r.to + LinterController.MARGIN),
+            ])
+            : [[0, raw.length]];
 
-        let spelling = russian ? this.getSpellchecker().checkTextFast(masked) : [];
-        // Директивы vl-spell:ignore / words — скрыть эти слова в документе.
-        if (directives.ignoreWords.size || directives.validWords.size) {
-            spelling = spelling.filter((e) => {
-                const w = e.word.toLowerCase();
-                return !directives.ignoreWords.has(w) && !directives.validWords.has(w);
-            });
+        const items: LintItem[] = [];
+        const seen = new Set<string>();
+        for (const [from, to] of regions) {
+            if (to <= from) continue;
+            for (const item of this.lintSlice(raw.slice(from, to))) {
+                const start = item.from + from;
+                const key = `${start}:${item.to + from}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                items.push({ ...item, from: start, to: item.to + from });
+            }
         }
-
-        const items = collectLintItems(
-            spelling,
-            russian ? this.getGrammar(masked) : [],
-            this.getStyle(raw, ranges),
-        );
 
         return items.map((item) => {
             const diagnostic: Diagnostic = {
@@ -171,5 +171,38 @@ export class LinterController {
             }
             return diagnostic;
         });
+    }
+
+    /**
+     * Проверяет фрагмент текста целиком (маскирование, орфография, грамматика,
+     * оформление) и возвращает диагностики со смещениями от начала фрагмента.
+     */
+    private lintSlice(slice: string): LintItem[] {
+        const directives = parseDirectives(slice);
+        const ranges = mergeRanges([
+            ...ignoredRanges(slice),
+            ...directives.ranges,
+            ...this.getUserZones(slice),
+        ]);
+        const masked = maskWithRanges(slice, ranges);
+
+        // Автоопределение языка: нерусские заметки не проверяем по словарю
+        // и грамматике (оформление — языконезависимо).
+        const russian = !this.getAutoLanguage() || isProbablyRussian(masked);
+
+        let spelling = russian ? this.getSpellchecker().checkTextFast(masked) : [];
+        // Директивы vl-spell:ignore / words — скрыть эти слова в документе.
+        if (directives.ignoreWords.size || directives.validWords.size) {
+            spelling = spelling.filter((e) => {
+                const w = e.word.toLowerCase();
+                return !directives.ignoreWords.has(w) && !directives.validWords.has(w);
+            });
+        }
+
+        return collectLintItems(
+            spelling,
+            russian ? this.getGrammar(masked) : [],
+            this.getStyle(slice, ranges),
+        );
     }
 }
