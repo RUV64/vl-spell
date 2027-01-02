@@ -11,11 +11,27 @@ import dicGzip from '../../assets/ru_RU.dic.gz';
 import enAffGzip from '../../assets/en_US.aff.gz';
 import enDicGzip from '../../assets/en_US.dic.gz';
 import freqGzip from '../../assets/ru_freq.txt.gz';
+import surnamesGzip from '../../assets/surnames.txt.gz';
 import type { DictionaryFiles } from '../core/hunspell';
+import { SurnameIndex } from '../core/surnames';
 
 let cached: DictionaryFiles | null = null;
 let cachedEnglish: DictionaryFiles | null = null;
 let cachedFrequency: Map<string, number> | null = null;
+let cachedSurnames: SurnameIndex | null = null;
+
+/**
+ * Вшитый индекс фамилий (не принимаемых словарём/морфологией форм).
+ *
+ * Источник — `danakt/russian-words` (**MIT**, © Danakt Frost), собран
+ * `scripts/build-surnames.mjs` (front‑coding + gzip‑9).
+ */
+export function embeddedSurnames(): SurnameIndex {
+    if (!cachedSurnames) {
+        cachedSurnames = SurnameIndex.fromFrontCoded(strFromU8(gunzipSync(surnamesGzip)));
+    }
+    return cachedSurnames;
+}
 
 /** Возвращает основной словарь Hunspell (аффиксы + словарь) в виде текста. */
 export function embeddedDictionary(): DictionaryFiles {

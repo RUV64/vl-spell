@@ -14,8 +14,8 @@
 - **Репозиторий:** `~/Документы/vl-spell` (перенесён из монорепо
   `obsidian-plugins/ruspellob`; см. §9).
 - **id / имя:** `vl-spell` / «VL Spell»
-- **Версия:** `manifest.json` (**2.8.0**); minAppVersion **1.13.0**
-- **Тесты:** 156 (ядро без Obsidian)
+- **Версия:** `manifest.json` (**2.9.0**); minAppVersion **1.13.0**
+- **Тесты:** 161 (ядро без Obsidian)
 
 ## 2. Команды
 
@@ -59,6 +59,7 @@ pnpm run deploy         # скопировать в vault (~/Документы/
 | `core/yo.ts` | ё‑фикация: курируемый список слов с «ё» |
 | `core/lexical.ts` | лексические проверки (плеоназмы, типовые ошибки) |
 | `core/language.ts` | определение языка документа (русский/нет) |
+| `core/surnames.ts` | индекс фамилий (front-coding blob + бинарный поиск) |
 | `core/constants.ts` | константы ядра (регэкспы, лимиты, Hunspell) |
 | `core/morphology/constants.ts` | константы морфологии (предсказание, теги, окончания, DAWG, грамматика) |
 | `core/morphology/dawg.ts` | читатель DAWG (darts) + RecordDawg/WordsDawg |
@@ -121,6 +122,10 @@ pnpm run deploy         # скопировать в vault (~/Документы/
   «ё». Омографы (все/всё) исключены.
 - **Английский словарь** (`core.englishDictionary`, вшитый `en_US`): слова в
   латинице, встречающиеся в нём, не считаются ошибкой раскладки.
+- **Словарь фамилий** (`core.surnames.ts`, `SpellcheckerCore.surnames`): реальные
+  фамилии (791k форм, которых нет в словаре/морфологии) не подчёркиваются.
+  Ассет front-coded + gzip‑9, декодируется в blob + смещения, поиск бинарный;
+  грузится лениво в фоне (`loadSurnamesInBackground`).
 - **Лексические проверки** (`core/lexical.ts`, тумблер `checkLexical`): плеоназмы
   и типовые ошибки («ложить»→«класть»). Идут в том же провайдере, что оформление.
 - **Автоопределение языка** (`core/language.ts`, тумблер `autoLanguage`): нерусские
@@ -144,6 +149,10 @@ pnpm run deploy         # скопировать в vault (~/Документы/
   ошибкой раскладки.
 - **Частотный список подсказок** (`assets/ru_freq.txt.gz`, топ‑50 000 словоформ) —
   `pnpm run freq:fetch` (`hermitdave/FrequencyWords`, CC BY‑SA 4.0).
+- **Словарь фамилий** (`assets/surnames.txt.gz`, ~729 КиБ, front-coding + gzip‑9;
+  791 129 форм) — `pnpm run surnames:fetch` (`danakt/russian-words`, MIT) +
+  `pnpm run surnames:build` (вычитает известное словарю/морфологии, кодирует).
+  Версионируется, вшивается в `main.js`.
 - **`data/morph/`** (~8.6 МБ) — `pnpm run morph:fetch` (wheel `mawo-pymorphy3`:
   `words.dawg`, `paradigms.array`, JSON). `morph:build` проверяет данные и
   генерирует `data/morph/sample.json` (эталон для тестов). Бинарники в git не
@@ -232,10 +241,11 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
 | 2027‑01‑02 | **Обособление причастного оборота** (`punctuation-participle`): постпозиция с зависимыми словами, отсечение конечных союзов. Причастия исключены из правила «прил.+сущ.» (исправлено ложное «читающую»). **Релиз 2.6.0**; тестов — 140. |
 | 2027‑01‑02 | **Лексические проверки** (`core/lexical.ts`: плеоназмы, «ложить»→«класть»); однородные сущ./глаг.; **обращение** (`punctuation-address`); расширены вводные; **автоопределение языка** (`core/language.ts`); прогресс-уведомление; сессия-скип оформления. **Релиз 2.7.0**; тестов — 151. |
 | 2027‑01‑02 | **Тире «X — это Y»** (`punctuation-dash`); **закрывающая** запятая деепричастия; причастие со сказуемым-краткой формой; предлог + местоимение; расширены плеоназмы/управление (`оплатить за`) и ё-список. **Релиз 2.8.0**; тестов — 156. |
+| 2027‑01‑02 | **Словарь фамилий** (`core/surnames.ts`, `danakt/russian-words`, MIT): 791k форм во всех падежах; ассет front-coding + gzip‑9 (729 КиБ), blob + `Int32Array`, бинарный поиск, ленивая загрузка. **Релиз 2.9.0**; тестов — 161. |
 
 ## 10. Лицензии
 
 MIT. Движок Hunspell — из `obsidian-hunspell-spellchecker` (MIT). Словари `ru_RU`
 и `en_US` — LibreOffice/dictionaries. Частотный список — `hermitdave/FrequencyWords`
-(CC BY‑SA 4.0). Морфология — порт pymorphy2 (MIT), словари OpenCorpora
-(CC BY‑SA 3.0).
+(CC BY‑SA 4.0). Словарь фамилий — `danakt/russian-words` (MIT, © Danakt Frost).
+Морфология — порт pymorphy2 (MIT), словари OpenCorpora (CC BY‑SA 3.0).

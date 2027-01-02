@@ -9,6 +9,7 @@ data/*.aff
 data/*.dic
 data/*.bin
 data/*.gz
+data/*.txt
 
 # Морфология: бинарные данные не в git (morph:fetch); manifest/sample/README — да.
 data/morph/*.dawg

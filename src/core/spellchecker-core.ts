@@ -25,6 +25,7 @@ import { hasConfidentEnding } from "./morphology/endings";
 import { reshapeSuggestions } from "./morphology/suggest";
 import { matchCase } from "./morphology/case";
 import { YO_WORDS } from "./yo";
+import type { SurnameIndex } from "./surnames";
 import {
     hasCyrillic as tokenizerHasCyrillic,
     isNumeric,
@@ -73,6 +74,12 @@ export class SpellcheckerCore {
 
     /** Ё‑фикация: помечать слова из списка как требующие «ё» (по умолчанию выкл.). */
     public checkYo = false;
+
+    /**
+     * Индекс фамилий (необязательно): формы, которых нет в словаре/морфологии,
+     * но которые являются реальными фамилиями.
+     */
+    public surnames: SurnameIndex | null = null;
 
     /** LRU-кэш подсказок: ключ — нормализованное слово в нижнем регистре. */
     private readonly suggestionsCache = new Map<string, string[]>();
@@ -215,6 +222,8 @@ export class SpellcheckerCore {
         if (this.sessionIgnored.has(lower)) return true;
         if (this.ignoredWords.has(lower)) return true;
         if (this.userDictionary.has(lower)) return true;
+        // Реальная фамилия, которой нет в словаре/морфологии.
+        if (this.surnames?.has(lower)) return true;
         // Ё‑фикация: слово из списка пишется через «ё».
         if (this.checkYo && YO_WORDS.has(lower)) return false;
         if (this.dictionary?.has(normalized)) return true;

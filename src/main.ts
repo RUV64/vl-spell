@@ -23,6 +23,8 @@ import {
     type SpellError,
 } from './types';
 import { loadDictionary, LoadDataResult } from './storage/loader';
+import { embeddedSurnames } from './storage/embedded';
+import type { SurnameIndex } from './core/surnames';
 import { LEGACY_FILES, MORPH_ARCHIVE_NAME, MORPH_REPO } from './storage/constants';
 import {
     normalizeUserDictionary,
@@ -89,6 +91,9 @@ export default class SpellcheckerPlugin extends Plugin {
 
     /** Морфологический анализатор (необязательно). */
     public morphology: MorphAnalyzer | null = null;
+
+    /** Индекс фамилий (строится лениво в фоне). */
+    private surnamesIndex: SurnameIndex | null = null;
 
     /** Кэш грамматических проблем по тексту (один последний текст). */
     private grammarCache: { text: string; issues: GrammarIssue[] } | null = null;
@@ -210,6 +215,22 @@ export default class SpellcheckerPlugin extends Plugin {
 
         // Морфология (опционально): грузится в фоне, подключается к ядру.
         this.startMorphologyLoad();
+
+        // Словарь фамилий строится в фоне (не блокируя старт).
+        this.loadSurnamesInBackground();
+    }
+
+    /** Строит индекс фамилий в фоне и подключает его к ядру. */
+    private loadSurnamesInBackground(): void {
+        window.setTimeout(() => {
+            try {
+                this.surnamesIndex = embeddedSurnames();
+                this.spellchecker.surnames = this.surnamesIndex;
+                this.updateLiveCheck();
+            } catch (e) {
+                console.error('[Spellchecker] Не удалось загрузить словарь фамилий', e);
+            }
+        }, 0);
     }
 
     /** Выгрузка плагина: снимаем обработчики с тулбара `vl-tools`. */
@@ -283,6 +304,7 @@ export default class SpellcheckerPlugin extends Plugin {
     reinitSpellchecker(): void {
         const prevDictionary = this.spellchecker?.dictionary;
         const prevEnglish = this.spellchecker?.englishDictionary ?? null;
+        const prevSurnames = this.spellchecker?.surnames ?? null;
         const prevLoaded = this.spellchecker?.dictionaryLoaded ?? false;
         this.spellchecker = new SpellcheckerCore(
             this.settings.checkUppercase,
@@ -295,6 +317,7 @@ export default class SpellcheckerPlugin extends Plugin {
             this.spellchecker.dictionaryLoaded = prevLoaded;
         }
         this.spellchecker.englishDictionary = prevEnglish;
+        this.spellchecker.surnames = this.surnamesIndex ?? prevSurnames;
         this.spellchecker.checkYo = this.settings.checkYo;
         this.spellchecker.setMorphology(this.morphology);
         this.applyCollections(this.spellchecker);

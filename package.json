@@ -1,6 +1,6 @@
 {
   "name": "obsidian-vl-spell",
-  "version": "2.8.0",
+  "version": "2.9.0",
   "description": "Russian spellchecker and grammar checker for Obsidian (offline)",
   "author": "Yuri Rodionov",
   "license": "MIT",
@@ -20,6 +20,8 @@
     "submission:check": "node scripts/validate-submission.mjs",
     "fetch:dictionary": "node scripts/fetch-dictionary.mjs",
     "freq:fetch": "node scripts/fetch-frequency.mjs",
+    "surnames:fetch": "node scripts/fetch-surnames.mjs",
+    "surnames:build": "node scripts/build-surnames.mjs",
     "morph:fetch": "node scripts/fetch-morphology.mjs",
     "morph:build": "python3 scripts/build-morphology.py",
     "morph:pack": "node scripts/pack-morphology.mjs",
