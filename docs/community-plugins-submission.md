@@ -15,8 +15,9 @@
 - [x] В корне репозитория (на `HEAD` ветки `main`): `README.md`, `LICENSE`, `manifest.json`, `versions.json`.
 - [x] `id` — `vl-spell` (без `obsidian`, не заканчивается на `plugin`); `name` — `VL Spell`.
 - [x] `description` — 79 символов, заканчивается точкой, без слова «Obsidian» и без эмодзи.
-- [x] `version` в `manifest.json` совпадает с тегом и релизом GitHub (`2.4.0`);
-      `versions.json` сопоставляет каждую версию с `minAppVersion` `1.13.0`.
+- [x] `version` в `manifest.json` совпадает с тегом и релизом GitHub (текущая —
+      `2.13.0`); `versions.json` сопоставляет каждую версию с `minAppVersion` `1.13.0`.
+      Каждая версия публикуется автоматически по тегу (`release.yml`).
 - [x] В GitHub Release приложены `main.js`, `manifest.json`, `styles.css` (+ `morph.zip`).
 - [x] `pnpm run lint`, `pnpm run lint:obsidian`, `pnpm test`, `pnpm run build`,
       `pnpm run submission:check` проходят; CI зелёный.
@@ -24,6 +25,18 @@
       пользовательские данные хранятся в `data.json` рядом с плагином.
 - [ ] Аккаунт Obsidian и подключённый GitHub-аккаунт на community.obsidian.md.
 - [ ] Карточка плагина (категории, описание) заполнена и отправлена на проверку.
+
+## Карточка плагина (готовый текст)
+
+- **Название:** VL Spell
+- **Описание:** из `manifest.json` —
+  «Офлайн-проверка орфографии и грамматики русского языка (Hunspell + морфология).»
+- **Категории:** Spelling (проверка орфографии) / «Writing» — выбрать ближайшие в dashboard.
+- **Модель оплаты:** Free.
+- **Репозиторий:** `RUV64/vl-spell`.
+- **Платформы:** desktop и mobile (`isDesktopOnly: false`).
+- **Ключевые слова для описания** (если понадобится краткое резюме):
+  русский язык, орфография, грамматика, офлайн, без аккаунта, Hunspell, OpenCorpora.
 
 ## Порядок отправки
 
