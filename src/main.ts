@@ -46,7 +46,8 @@ import { checkGrammar, type MorphAnalyzer, type GrammarIssue } from './core/morp
 import { checkTextStyle } from './core/text-checks';
 import { checkLexical } from './core/lexical';
 import { intersectsIgnored, maskIgnoredRegions, type IgnoredRange } from './core/mask';
-import { directiveRanges, userPatternRanges } from './core/ignore-zones';
+import { userPatternRanges } from './core/ignore-zones';
+import { parseDicWords } from './core/dic-words';
 import {
     publishToVlTools,
     unpublishFromVlTools,
@@ -57,6 +58,9 @@ import {
 
 /** Состояние основного словаря (для UI). */
 type DictionaryState = 'none' | 'loading' | 'ready' | 'error';
+
+/** Папка в хранилище с пользовательскими словарями (`.dic`/`.txt`). */
+const DICT_FOLDER = 'vl-spell-dicts';
 
 /** Основной класс плагина Obsidian. */
 export default class SpellcheckerPlugin extends Plugin {
@@ -99,6 +103,9 @@ export default class SpellcheckerPlugin extends Plugin {
     /** Индекс дополнительных слов (строится лениво в фоне). */
     private extraIndex: WordIndex | null = null;
 
+    /** Слова из .dic/.txt-файлов пользователя (папка `vl-spell-dicts`). */
+    private dictFileWords: Set<string> = new Set();
+
     /** Кэш грамматических проблем по тексту (один последний текст). */
     private grammarCache: { text: string; issues: GrammarIssue[] } | null = null;
 
@@ -140,7 +147,7 @@ export default class SpellcheckerPlugin extends Plugin {
             (text) => this.grammarDiagnostics(text),
             (text, ranges) => this.styleDiagnostics(text, ranges),
             () => this.settings.autoLanguage,
-            (text) => [...directiveRanges(text), ...userPatternRanges(text, this.settings.ignorePatterns)],
+            (text) => userPatternRanges(text, this.settings.ignorePatterns),
         );
         this.linterController.register();
 
@@ -190,6 +197,13 @@ export default class SpellcheckerPlugin extends Plugin {
                 new Notice(t('notices.styleDisabled'));
             },
         });
+        this.addCommand({
+            id: 'reload-dictionaries',
+            name: t('commands.reloadDictFiles'),
+            callback: () => {
+                void this.loadDictionaryFiles().then(() => new Notice(t('notices.dictFilesReloaded')));
+            },
+        });
 
         this.registerEvent(
             this.app.workspace.on('editor-menu', (menu: Menu, editor: Editor) => {
@@ -223,6 +237,41 @@ export default class SpellcheckerPlugin extends Plugin {
 
         // Словари фамилий и дополнительных слов строятся в фоне (не блокируя старт).
         this.loadWordListsInBackground();
+
+        // Пользовательские словари-файлы (.dic/.txt) из папки хранилища.
+        void this.loadDictionaryFiles();
+    }
+
+    /**
+     * Загружает пользовательские словари из папки `vl-spell-dicts` в хранилище
+     * (`.dic` и `.txt`, по слову в строке) и подключает их к ядру.
+     */
+    async loadDictionaryFiles(): Promise<void> {
+        const words = new Set<string>();
+        const adapter = this.app.vault.adapter;
+        try {
+            if (await adapter.exists(DICT_FOLDER)) {
+                const listing = await adapter.list(DICT_FOLDER);
+                for (const path of listing.files) {
+                    if (!/\.(dic|txt)$/i.test(path)) continue;
+                    try {
+                        for (const w of parseDicWords(await adapter.read(path))) words.add(w);
+                    } catch (e) {
+                        console.error(`[Spellchecker] Не удалось прочитать ${path}`, e);
+                    }
+                }
+            }
+        } catch (e) {
+            console.error('[Spellchecker] Не удалось прочитать папку словарей', e);
+        }
+        this.dictFileWords = words;
+        if (this.spellchecker) {
+            this.spellchecker.userWords = new Set([
+                ...this.settings.words.map((w) => w.toLowerCase()),
+                ...this.dictFileWords,
+            ]);
+            this.updateLiveCheck();
+        }
     }
 
     /** Строит индексы фамилий и дополнительных слов в фоне, подключает к ядру. */
@@ -332,6 +381,11 @@ export default class SpellcheckerPlugin extends Plugin {
         this.spellchecker.surnames = this.surnamesIndex ?? prevSurnames;
         this.spellchecker.extraWords = this.extraIndex ?? prevExtra;
         this.spellchecker.checkYo = this.settings.checkYo;
+        this.spellchecker.userWords = new Set([
+            ...this.settings.words.map((w) => w.toLowerCase()),
+            ...this.dictFileWords,
+        ]);
+        this.spellchecker.flagWords = new Set(this.settings.flagWords.map((w) => w.toLowerCase()));
         this.spellchecker.setMorphology(this.morphology);
         this.applyCollections(this.spellchecker);
     }

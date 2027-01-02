@@ -14,8 +14,8 @@
 - **Репозиторий:** `~/Документы/vl-spell` (перенесён из монорепо
   `obsidian-plugins/ruspellob`; см. §9).
 - **id / имя:** `vl-spell` / «VL Spell»
-- **Версия:** `manifest.json` (**2.11.0**); minAppVersion **1.13.0**
-- **Тесты:** 172 (ядро без Obsidian)
+- **Версия:** `manifest.json` (**2.12.0**); minAppVersion **1.13.0**
+- **Тесты:** 175 (ядро без Obsidian)
 
 ## 2. Команды
 
@@ -59,7 +59,8 @@ pnpm run deploy         # скопировать в vault (~/Документы/
 | `core/yo.ts` | ё‑фикация: курируемый список слов с «ё» |
 | `core/lexical.ts` | лексические проверки (плеоназмы, типовые ошибки) |
 | `core/language.ts` | определение языка документа (русский/нет) |
-| `core/ignore-zones.ts` | in-document директивы + regex-зоны (паттерны) |
+| `core/ignore-zones.ts` | in-document директивы (disable/ignore/words) + regex-зоны |
+| `core/dic-words.ts` | разбор `.dic`/`.txt` словарей-файлов |
 | `core/word-index.ts` | индекс слов: фамилии и доп. слова (front-coding blob + бинарный поиск) |
 | `core/constants.ts` | константы ядра (регэкспы, лимиты, Hunspell) |
 | `core/morphology/constants.ts` | константы морфологии (предсказание, теги, окончания, DAWG, грамматика) |
@@ -109,7 +110,11 @@ pnpm run deploy         # скопировать в vault (~/Документы/
 - **Зоны/директивы** (`core/ignore-zones.ts`): `<!-- vl-spell:disable -->…
   `enable`, `disable-line`/`disable-next-line`; пользовательские regex-паттерны
   (`ignorePatterns`, аналог `cSpell:ignoreRegExp`). Диапазоны добавляются к
-  маскированию (`maskWithRanges`/`mergeRanges`).
+  маскированию (`maskWithRanges`/`mergeRanges`). Директивы `words`/`ignore` дают
+  per-doc наборы (линтер скрывает эти слова).
+- **Слова пользователя**: `core.userWords` (settings `words` + файлы `.dic`/`.txt`
+  из папки `vl-spell-dicts` через `core/dic-words.ts`, команда «Перезагрузить»)
+  и `core.flagWords` (settings `flagWords` — всегда ошибка, без подсказок).
 - **Частотный список подсказок**: топ‑50 000 словоформ (~234 КиБ gzip,
   `hermitdave/FrequencyWords`, CC BY‑SA 4.0) — ранжирование подсказок.
 - **Интеграции**: команда «Проверить грамматику», контекстное меню, обработчики
@@ -257,6 +262,7 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
 | 2027‑01‑02 | **Словарь фамилий** (`core/surnames.ts`, `danakt/russian-words`, MIT): 791k форм во всех падежах; ассет front-coding + gzip‑9 (729 КиБ), blob + `Int32Array`, бинарный поиск, ленивая загрузка. **Релиз 2.9.0**; тестов — 161. |
 | 2027‑01‑02 | **Доп. слова** (`assets/extra.txt.gz`, 154 формы): неологизмы/аббревиатуры/имена (`scripts/extra-words.txt`, `pnpm run extra:build`). Индекс обобщён в `core/word-index.ts` (`WordIndex`), общий сборщик `scripts/build-word-asset.mjs`. **Релиз 2.10.0**; тестов — 164. |
 | 2027‑01‑02 | **Директивы и зоны** (`core/ignore-zones.ts`: `vl-spell:disable/enable/disable-line/disable-next-line`, regex-`ignorePatterns`, `maskWithRanges`/`mergeRanges`); грамматика: **управление** (`government`), **«-ться»** (`verb-tsya`), коллокации; доп. слова расширены (~210). **Релиз 2.11.0**; тестов — 172. |
+| 2027‑01‑02 | **Директивы `words`/`ignore`**; настройки `words`/`flagWords` (`core.userWords`/`core.flagWords`); **словари-файлы `.dic`/`.txt`** из папки `vl-spell-dicts` (`core/dic-words.ts`, команда «Перезагрузить»). **Релиз 2.12.0**; тестов — 175. |
 
 ## 10. Лицензии
 

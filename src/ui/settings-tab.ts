@@ -7,7 +7,12 @@
  *
  * Все строки — через `t()` из i18n.
  */
-import { App, PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
+import { App, Notice, PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
+
+/** Список непустых строк из textarea. */
+function splitList(value: string): string[] {
+    return value.split('\n').map((s) => s.trim()).filter((s) => s.length > 0);
+}
 import type SpellcheckerPlugin from '../main';
 import { t, detectLocale, nativeName } from '../i18n';
 import type { AutoReplacement, LanguageSetting } from '../types';
@@ -360,6 +365,48 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                         area.inputEl.addClass('vl-spell-textarea');
                         area.inputEl.addClass('vl-spell-textarea-mono');
                     });
+                },
+            },
+            {
+                name: t('settings.words.name'),
+                desc: t('settings.words.desc'),
+                render: (setting) => {
+                    setting.addTextArea((area) => {
+                        area.setValue(this.plugin.settings.words.join('\n'))
+                            .onChange((value) => {
+                                this.plugin.settings.words = splitList(value);
+                                void this.plugin.saveSettings().then(() => this.plugin.reinitAndReload());
+                            });
+                        area.inputEl.rows = 3;
+                        area.inputEl.addClass('vl-spell-textarea');
+                    });
+                },
+            },
+            {
+                name: t('settings.flagWords.name'),
+                desc: t('settings.flagWords.desc'),
+                render: (setting) => {
+                    setting.addTextArea((area) => {
+                        area.setValue(this.plugin.settings.flagWords.join('\n'))
+                            .onChange((value) => {
+                                this.plugin.settings.flagWords = splitList(value);
+                                void this.plugin.saveSettings().then(() => this.plugin.reinitAndReload());
+                            });
+                        area.inputEl.rows = 3;
+                        area.inputEl.addClass('vl-spell-textarea');
+                    });
+                },
+            },
+            {
+                name: t('settings.dictFiles.name'),
+                desc: t('settings.dictFiles.desc'),
+                render: (setting) => {
+                    setting.addButton((button) => button
+                        .setButtonText(t('settings.dictFiles.reload'))
+                        .onClick(() => {
+                            void this.plugin.loadDictionaryFiles()
+                                .then(() => new Notice(t('notices.dictFilesReloaded')));
+                        }));
                 },
             },
             {

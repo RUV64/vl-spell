@@ -75,6 +75,12 @@ export class SpellcheckerCore {
     /** Ё‑фикация: помечать слова из списка как требующие «ё» (по умолчанию выкл.). */
     public checkYo = false;
 
+    /** Пользовательские слова, всегда считающиеся верными (в нижнем регистре). */
+    public userWords: ReadonlySet<string> = new Set();
+
+    /** Слова, которые всегда считаются ошибкой (в нижнем регистре). */
+    public flagWords: ReadonlySet<string> = new Set();
+
     /**
      * Индекс фамилий (необязательно): формы, которых нет в словаре/морфологии,
      * но которые являются реальными фамилиями.
@@ -225,6 +231,10 @@ export class SpellcheckerCore {
         if (this.sessionIgnored.has(lower)) return true;
         if (this.ignoredWords.has(lower)) return true;
         if (this.userDictionary.has(lower)) return true;
+        // Пользовательский «words»-список: всегда верно.
+        if (this.userWords.has(lower)) return true;
+        // «flagWords»: всегда ошибка (перекрывает словарь).
+        if (this.flagWords.has(lower)) return false;
         // Реальная фамилия, которой нет в словаре/морфологии.
         if (this.surnames?.has(lower)) return true;
         // Дополнительные слова (неологизмы, аббревиатуры, имена).
@@ -271,6 +281,9 @@ export class SpellcheckerCore {
             this.suggestionsCache.set(lower, cached);
             return cached;
         }
+
+        // Слово из «flagWords» — просто помечаем, без подсказок.
+        if (this.flagWords.has(lower)) return this.cache(lower, []);
 
         // Ё‑фикация: предлагаем форму с «ё».
         const yo = this.checkYo ? YO_WORDS.get(lower) : undefined;

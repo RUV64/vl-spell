@@ -21,6 +21,7 @@ import { StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { SpellcheckerCore } from "../core/spellchecker-core";
 import { ignoredRanges, maskWithRanges, mergeRanges, type IgnoredRange } from "../core/mask";
+import { parseDirectives } from "../core/ignore-zones";
 import { isProbablyRussian } from "../core/language";
 import { collectLintItems } from "./lint-items";
 import { t } from "../i18n";
@@ -61,8 +62,8 @@ export class LinterController {
         private getStyle: (text: string, ranges: ReadonlyArray<IgnoredRange>) => Array<{ from: number; to: number; message: string; replacement?: string }> = () => [],
         /** Геттер флага автоопределения языка (не проверять нерусские заметки). */
         private getAutoLanguage: () => boolean = () => false,
-        /** Геттер дополнительных непроверяемых зон (директивы, паттерны). */
-        private getExtraRanges: (text: string) => ReadonlyArray<IgnoredRange> = () => [],
+        /** Геттер пользовательских regex-зон (паттерны из настроек). */
+        private getUserZones: (text: string) => ReadonlyArray<IgnoredRange> = () => [],
     ) {}
 
     /**
@@ -125,15 +126,29 @@ export class LinterController {
         // Замена сохраняет длину, поэтому позиции диагностик валидны.
         const raw = view.state.doc.toString();
         // Зоны: код/ссылки/frontmatter + директивы + пользовательские паттерны.
-        const ranges = mergeRanges([...ignoredRanges(raw), ...this.getExtraRanges(raw)]);
+        const directives = parseDirectives(raw);
+        const ranges = mergeRanges([
+            ...ignoredRanges(raw),
+            ...directives.ranges,
+            ...this.getUserZones(raw),
+        ]);
         const masked = maskWithRanges(raw, ranges);
 
         // Автоопределение языка: нерусские заметки не проверяем по словарю
         // и грамматике (оформление — языконезависимо).
         const russian = !this.getAutoLanguage() || isProbablyRussian(masked);
 
+        let spelling = russian ? this.getSpellchecker().checkTextFast(masked) : [];
+        // Директивы vl-spell:ignore / words — скрыть эти слова в документе.
+        if (directives.ignoreWords.size || directives.validWords.size) {
+            spelling = spelling.filter((e) => {
+                const w = e.word.toLowerCase();
+                return !directives.ignoreWords.has(w) && !directives.validWords.has(w);
+            });
+        }
+
         const items = collectLintItems(
-            russian ? this.getSpellchecker().checkTextFast(masked) : [],
+            spelling,
             russian ? this.getGrammar(masked) : [],
             this.getStyle(raw, ranges),
         );

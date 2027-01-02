@@ -105,6 +105,10 @@ export interface SpellcheckerSettings {
     autoLanguage: boolean;
     /** Пользовательские regex-шаблоны: совпадения не проверяются. */
     ignorePatterns: string[];
+    /** Дополнительные верные слова (и `words`-директивы в заметке). */
+    words: string[];
+    /** Слова, которые всегда считаются ошибкой (аналог `flagWords`). */
+    flagWords: string[];
     /** Использовать ли правила автозамены. */
     useAutoReplacements: boolean;
     /** Исключения грамматики: «слова» проблем, которые не показывать. */
@@ -128,6 +132,8 @@ export const DEFAULT_SETTINGS: SpellcheckerSettings = {
     checkLexical: true,
     autoLanguage: true,
     ignorePatterns: [],
+    words: [],
+    flagWords: [],
     useAutoReplacements: true,
     grammarIgnored: [],
     grammarRules: {
