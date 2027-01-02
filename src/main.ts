@@ -46,6 +46,7 @@ import { checkGrammar, type MorphAnalyzer, type GrammarIssue } from './core/morp
 import { checkTextStyle } from './core/text-checks';
 import { checkLexical } from './core/lexical';
 import { intersectsIgnored, maskIgnoredRegions, type IgnoredRange } from './core/mask';
+import { directiveRanges, userPatternRanges } from './core/ignore-zones';
 import {
     publishToVlTools,
     unpublishFromVlTools,
@@ -139,6 +140,7 @@ export default class SpellcheckerPlugin extends Plugin {
             (text) => this.grammarDiagnostics(text),
             (text, ranges) => this.styleDiagnostics(text, ranges),
             () => this.settings.autoLanguage,
+            (text) => [...directiveRanges(text), ...userPatternRanges(text, this.settings.ignorePatterns)],
         );
         this.linterController.register();
 

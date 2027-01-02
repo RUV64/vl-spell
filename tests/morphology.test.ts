@@ -461,6 +461,31 @@ test("грамматика: предлог с местоимением-прил�
     );
 });
 
+test("грамматика: «-тся» после модального слова", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const t = checkGrammar(morph, "Он будет учится.").find((i) => i.kind === "verb-tsya");
+    assert.ok(t, JSON.stringify(checkGrammar(morph, "Он будет учится.")));
+    assert.deepEqual(t!.replacements, ["ться"]);
+    for (const text of ["Он будет учиться.", "Он учится.", "Она учится."]) {
+        assert.ok(!checkGrammar(morph, text).some((i) => i.kind === "verb-tsya"), text);
+    }
+});
+
+test("грамматика: управление предлогом", { skip: !hasData }, () => {
+    const morph = createMorphAnalyzer(loadData());
+    const g1 = checkGrammar(morph, "Он уверен за результат.").find((i) => i.kind === "government");
+    assert.ok(g1, JSON.stringify(checkGrammar(morph, "Он уверен за результат.")));
+    assert.deepEqual(g1!.replacements, ["в результате"]);
+
+    const g2 = checkGrammar(morph, "Поступил согласно с законом.").find((i) => i.kind === "government");
+    assert.ok(g2, JSON.stringify(checkGrammar(morph, "Поступил согласно с законом.")));
+    assert.deepEqual(g2!.replacements, ["закону"]);
+
+    for (const text of ["Он уверен в результате.", "Поступил согласно закону."]) {
+        assert.ok(!checkGrammar(morph, text).some((i) => i.kind === "government"), text);
+    }
+});
+
 test("грамматика: причастный оборот перед союзом", { skip: !hasData }, () => {
     const morph = createMorphAnalyzer(loadData());
     const issues = checkGrammar(morph, "Он взял книгу написанную вчера и ушёл.");

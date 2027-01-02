@@ -20,7 +20,7 @@ import type { Action, Diagnostic, LintSource } from "@codemirror/lint";
 import { StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { SpellcheckerCore } from "../core/spellchecker-core";
-import { ignoredRanges, maskIgnoredRegions, type IgnoredRange } from "../core/mask";
+import { ignoredRanges, maskWithRanges, mergeRanges, type IgnoredRange } from "../core/mask";
 import { isProbablyRussian } from "../core/language";
 import { collectLintItems } from "./lint-items";
 import { t } from "../i18n";
@@ -61,6 +61,8 @@ export class LinterController {
         private getStyle: (text: string, ranges: ReadonlyArray<IgnoredRange>) => Array<{ from: number; to: number; message: string; replacement?: string }> = () => [],
         /** Геттер флага автоопределения языка (не проверять нерусские заметки). */
         private getAutoLanguage: () => boolean = () => false,
+        /** Геттер дополнительных непроверяемых зон (директивы, паттерны). */
+        private getExtraRanges: (text: string) => ReadonlyArray<IgnoredRange> = () => [],
     ) {}
 
     /**
@@ -122,8 +124,9 @@ export class LinterController {
         // Маскируем код, ссылки и frontmatter: их слова не проверяем.
         // Замена сохраняет длину, поэтому позиции диагностик валидны.
         const raw = view.state.doc.toString();
-        const ranges = ignoredRanges(raw);
-        const masked = maskIgnoredRegions(raw);
+        // Зоны: код/ссылки/frontmatter + директивы + пользовательские паттерны.
+        const ranges = mergeRanges([...ignoredRanges(raw), ...this.getExtraRanges(raw)]);
+        const masked = maskWithRanges(raw, ranges);
 
         // Автоопределение языка: нерусские заметки не проверяем по словарю
         // и грамматике (оформление — языконезависимо).

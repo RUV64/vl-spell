@@ -75,7 +75,9 @@ export type GrammarRuleId =
     | 'punctuation-homogeneous'
     | 'punctuation-participle'
     | 'punctuation-address'
-    | 'punctuation-dash';
+    | 'punctuation-dash'
+    | 'verb-tsya'
+    | 'government';
 
 /** Включённые правила грамматики. */
 export type GrammarRules = Record<GrammarRuleId, boolean>;
@@ -101,6 +103,8 @@ export interface SpellcheckerSettings {
     checkLexical: boolean;
     /** Определять язык документа и не проверять нерусские заметки. */
     autoLanguage: boolean;
+    /** Пользовательские regex-шаблоны: совпадения не проверяются. */
+    ignorePatterns: string[];
     /** Использовать ли правила автозамены. */
     useAutoReplacements: boolean;
     /** Исключения грамматики: «слова» проблем, которые не показывать. */
@@ -123,6 +127,7 @@ export const DEFAULT_SETTINGS: SpellcheckerSettings = {
     checkYo: false,
     checkLexical: true,
     autoLanguage: true,
+    ignorePatterns: [],
     useAutoReplacements: true,
     grammarIgnored: [],
     grammarRules: {
@@ -137,6 +142,8 @@ export const DEFAULT_SETTINGS: SpellcheckerSettings = {
         'punctuation-participle': true,
         'punctuation-address': true,
         'punctuation-dash': true,
+        'verb-tsya': true,
+        government: true,
     },
     styleRules: {
         'double-space': true,

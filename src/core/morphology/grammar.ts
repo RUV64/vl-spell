@@ -17,12 +17,14 @@ import {
     COMMA_CONJUNCTIONS,
     GENDER_GRAMMEMES,
     GERUND_STOPWORDS,
+    GOVERNMENT_RULES,
     GRAMMAR_TOKEN_RE,
     INTRODUCTORY_WORDS,
     INTRODUCTORY_WORDS_MID,
     MULTIWORD_CONJUNCTIONS,
     NUMERAL_WORDS,
     PREPOSITION_CASE,
+    TSYA_TRIGGERS,
     UNKNOWN_POS,
     WORD_TOKEN_RE,
 } from './constants';
@@ -40,7 +42,9 @@ export type GrammarKind =
     | 'punctuation-homogeneous'
     | 'punctuation-participle'
     | 'punctuation-address'
-    | 'punctuation-dash';
+    | 'punctuation-dash'
+    | 'verb-tsya'
+    | 'government';
 
 /** Найденная проблема. */
 export interface GrammarIssue {
@@ -923,6 +927,107 @@ function checkParticiple(morph: MorphAnalyzer, text: string, tokens: Token[]): G
     return issues;
 }
 
+// ─── Орфография: «-тся» вместо «-ться» после модального слова ────────
+
+/**
+ * После «будет», «можно», «должен» и т. п. нужен инфинитив на «-ться»:
+ * «будет учится» → «будет учиться».
+ */
+function checkTsya(tokens: Token[], text: string): GrammarIssue[] {
+    const issues: GrammarIssue[] = [];
+    for (let i = 1; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (!token.isWord) continue;
+        const lower = token.text.toLowerCase();
+        if (!lower.endsWith('тся') || lower.endsWith('ться')) continue;
+
+        const prev = prevMeaningfulIndex(tokens, i);
+        if (prev < 0 || !tokens[prev].isWord) continue;
+        if (!TSYA_TRIGGERS.has(tokens[prev].text.toLowerCase())) continue;
+        if (!spaceGap(text, tokens[prev], token)) continue;
+
+        const ending = token.text.slice(-3);
+        const newEnding = ending === ending.toUpperCase() && ending !== ending.toLowerCase()
+            ? 'ТЬСЯ'
+            : 'ться';
+        issues.push({
+            from: token.to - 3,
+            to: token.to,
+            kind: 'verb-tsya',
+            messageKey: 'grammar.tsya',
+            params: { word: token.text, expected: token.text.slice(0, -3) + newEnding },
+            word: token.text,
+            replacements: [newEnding],
+        });
+    }
+    return issues;
+}
+
+// ─── Управление: неверный предлог при слове-голове ──────────────────
+
+/** «уверен за результат» → «уверен в результате»; «согласно с законом» → «согласно закону». */
+function checkGovernment(morph: MorphAnalyzer, text: string, tokens: Token[]): GrammarIssue[] {
+    const issues: GrammarIssue[] = [];
+    const words = tokens.filter((t) => t.isWord);
+
+    for (let i = 0; i + 2 < words.length; i++) {
+        const rule = GOVERNMENT_RULES.find((r) => r.heads.includes(words[i].text.toLowerCase()));
+        if (!rule) continue;
+
+        const prepTok = words[i + 1];
+        if (prepTok.text.toLowerCase() !== rule.wrongPrep) continue;
+        if (!adjacent(words[i], prepTok, text)) continue;
+
+        const modifiers: Token[] = [];
+        let j = i + 2;
+        while (j < words.length) {
+            if (j > i + 2 && !adjacent(words[j - 1], words[j], text)) { j = words.length; break; }
+            const p = parsesOf(morph, words[j].text);
+            if (hasPos(p, 'NOUN')) break;
+            if (hasPos(p, 'ADJF') || hasPos(p, 'PRTF') || hasPos(p, 'NPRO')) {
+                modifiers.push(words[j]);
+                j++;
+                continue;
+            }
+            j = words.length;
+            break;
+        }
+        if (j >= words.length) continue;
+
+        const noun = words[j];
+        const cased = parsesOf(morph, noun.text)
+            .filter((p) => p.tag.pos === 'NOUN' && CASE_GRAMMEMES.some((c) => p.tag.grammemes.has(c)));
+        if (!cased.length) continue;
+
+        const newNoun = inflectToCase(morph, cased[0], rule.case);
+        if (!newNoun) continue;
+
+        const requiredAdj = agreeGrammemes(newNoun);
+        const phrase = [...modifiers, noun];
+        const forms = phrase.map((t, idx) => {
+            if (idx === phrase.length - 1) return matchCase(t.text, newNoun.word);
+            const f = parsesOf(morph, t.text)
+                .filter((p) => p.tag.pos === 'ADJF' || p.tag.pos === 'PRTF' || p.tag.pos === 'NPRO')
+                .map((a) => morph.inflect(a, requiredAdj)?.word)
+                .filter((w): w is string => Boolean(w) && w !== t.text);
+            return f.length ? matchCase(t.text, f[0]) : t.text;
+        });
+        const fixedPhrase = joinWithGaps(text, phrase, forms);
+        const replacement = rule.correctPrep ? `${rule.correctPrep} ${fixedPhrase}` : fixedPhrase;
+
+        issues.push({
+            from: prepTok.from,
+            to: noun.to,
+            kind: 'government',
+            messageKey: 'grammar.government',
+            params: { word: words[i].text, expected: replacement },
+            word: words[i].text,
+            replacements: [replacement],
+        });
+    }
+    return issues;
+}
+
 /** Запускает все грамматические проверки и возвращает проблемы по порядку. */
 export function checkGrammar(
     morph: MorphAnalyzer,
@@ -943,6 +1048,8 @@ export function checkGrammar(
         ...checkParticiple(morph, text, tokens),
         ...checkAddress(morph, tokens, text),
         ...checkDash(morph, tokens, text),
+        ...checkGovernment(morph, text, tokens),
+        ...checkTsya(tokens, text),
     ];
     // Убираем наложения (одна и та же позиция — одно сообщение).
     const seen = new Set<string>();

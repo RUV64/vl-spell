@@ -41,16 +41,28 @@ type Mark = (from: number, to: number) => void;
  * :returns: Текст той же длины без слов в непроверяемых областях.
  */
 export function maskIgnoredRegions(text: string): string {
+    return maskWithRanges(text, ignoredRanges(text));
+}
+
+/**
+ * Возвращает копию `text` той же длины, где все диапазоны `ranges` (включая
+ * пересекающиеся) заменены пробелами (переводы строк сохранены).
+ */
+export function maskWithRanges(text: string, ranges: ReadonlyArray<IgnoredRange>): string {
     if (!text) return text;
-    const ranges = ignoredRanges(text);
     const chars = text.split('');
-    for (const [from, to] of ranges) {
+    for (const [from, to] of mergeRanges(ranges)) {
         const end = Math.min(chars.length, to);
         for (let i = Math.max(0, from); i < end; i++) {
             if (chars[i] !== '\n') chars[i] = BLANK;
         }
     }
     return chars.join('');
+}
+
+/** Сортирует и объединяет диапазоны (экспортируется для сборки набора зон). */
+export function mergeRanges(ranges: ReadonlyArray<IgnoredRange>): IgnoredRange[] {
+    return mergeSorted(ranges as IgnoredRange[]);
 }
 
 /**
@@ -72,7 +84,7 @@ export function ignoredRanges(text: string): IgnoredRange[] {
     maskHtmlTags(text, mark);
     maskBareUrls(text, mark);
 
-    return mergeRanges(collected);
+    return mergeSorted(collected);
 }
 
 /** Пересекается ли диапазон `[from, to)` с хотя бы одним из `ranges`. */
@@ -88,7 +100,7 @@ export function intersectsIgnored(
 }
 
 /** Сортирует диапазоны и объединяет пересекающиеся/соседние. */
-function mergeRanges(ranges: IgnoredRange[]): IgnoredRange[] {
+function mergeSorted(ranges: IgnoredRange[]): IgnoredRange[] {
     if (ranges.length < 2) return ranges;
     const sorted = [...ranges].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const merged: IgnoredRange[] = [];

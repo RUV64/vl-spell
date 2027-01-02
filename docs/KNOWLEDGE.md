@@ -14,8 +14,8 @@
 - **Репозиторий:** `~/Документы/vl-spell` (перенесён из монорепо
   `obsidian-plugins/ruspellob`; см. §9).
 - **id / имя:** `vl-spell` / «VL Spell»
-- **Версия:** `manifest.json` (**2.10.0**); minAppVersion **1.13.0**
-- **Тесты:** 164 (ядро без Obsidian)
+- **Версия:** `manifest.json` (**2.11.0**); minAppVersion **1.13.0**
+- **Тесты:** 172 (ядро без Obsidian)
 
 ## 2. Команды
 
@@ -59,6 +59,7 @@ pnpm run deploy         # скопировать в vault (~/Документы/
 | `core/yo.ts` | ё‑фикация: курируемый список слов с «ё» |
 | `core/lexical.ts` | лексические проверки (плеоназмы, типовые ошибки) |
 | `core/language.ts` | определение языка документа (русский/нет) |
+| `core/ignore-zones.ts` | in-document директивы + regex-зоны (паттерны) |
 | `core/word-index.ts` | индекс слов: фамилии и доп. слова (front-coding blob + бинарный поиск) |
 | `core/constants.ts` | константы ядра (регэкспы, лимиты, Hunspell) |
 | `core/morphology/constants.ts` | константы морфологии (предсказание, теги, окончания, DAWG, грамматика) |
@@ -93,8 +94,9 @@ pnpm run deploy         # скопировать в vault (~/Документы/
   (прош. время), запятая перед союзами и «который», вокруг вводного слова
   (в начале и в середине), перед деепричастием, между однородными
   прилагательными, обособление причастного оборота после слова (в т.ч. перед
-  сказуемым-краткой формой), обращение и тире «X — это Y». Деепричастный оборот —
-  с двух сторон. Причастия исключены из правила «прил.+сущ.». Тумблеры правил
+  сказуемым-краткой формой), обращение, тире «X — это Y», управление предлогом
+  (`GOVERNMENT_RULES`) и «-ться» после модальных (`TSYA_TRIGGERS`). Деепричастный
+  оборот — с двух сторон. Причастия исключены из правила «прил.+сущ.». Тумблеры правил
   (`grammarRules`) и словарь исключений (`grammarIgnored`).
 - **Оформление** (`core/text-checks.ts`): двойной пробел, пробел перед знаком
   препинания, пропущенный пробел после «,;:», непарные скобки, строчная буква
@@ -104,6 +106,10 @@ pnpm run deploy         # скопировать в vault (~/Документы/
   фиксом (lint‑action «Исправить»). Настройка `liveGrammar`. Текст перед
   проверкой маскируется (`core/mask.ts`): код, ссылки, frontmatter и HTML
   не проверяются (замена той же длины → позиции диагностик валидны).
+- **Зоны/директивы** (`core/ignore-zones.ts`): `<!-- vl-spell:disable -->…
+  `enable`, `disable-line`/`disable-next-line`; пользовательские regex-паттерны
+  (`ignorePatterns`, аналог `cSpell:ignoreRegExp`). Диапазоны добавляются к
+  маскированию (`maskWithRanges`/`mergeRanges`).
 - **Частотный список подсказок**: топ‑50 000 словоформ (~234 КиБ gzip,
   `hermitdave/FrequencyWords`, CC BY‑SA 4.0) — ранжирование подсказок.
 - **Интеграции**: команда «Проверить грамматику», контекстное меню, обработчики
@@ -156,9 +162,10 @@ pnpm run deploy         # скопировать в vault (~/Документы/
   791 129 форм) — `pnpm run surnames:fetch` (`danakt/russian-words`, MIT) +
   `pnpm run surnames:build` (вычитает известное словарю/морфологии, кодирует).
   Версионируется, вшивается в `main.js`.
-- **Доп. слова** (`assets/extra.txt.gz`, ~1 КиБ; 154 формы) — курируемый
+- **Доп. слова** (`assets/extra.txt.gz`, ~1 КиБ; ~210 форм) — курируемый
   `scripts/extra-words.txt` + `pnpm run extra:build` (неологизмы/аббревиатуры/
   имена, которых нет в словаре/морфологии). Общий сборщик — `scripts/build-word-asset.mjs`.
+  Маска зон/директивы — `core/ignore-zones.ts` (`directiveRanges`, `userPatternRanges`).
 - **`data/morph/`** (~8.6 МБ) — `pnpm run morph:fetch` (wheel `mawo-pymorphy3`:
   `words.dawg`, `paradigms.array`, JSON). `morph:build` проверяет данные и
   генерирует `data/morph/sample.json` (эталон для тестов). Бинарники в git не
@@ -249,6 +256,7 @@ Obsidian‑слой (`commands/*`, `editor/context-menu|linter-controller`, `sto
 | 2027‑01‑02 | **Тире «X — это Y»** (`punctuation-dash`); **закрывающая** запятая деепричастия; причастие со сказуемым-краткой формой; предлог + местоимение; расширены плеоназмы/управление (`оплатить за`) и ё-список. **Релиз 2.8.0**; тестов — 156. |
 | 2027‑01‑02 | **Словарь фамилий** (`core/surnames.ts`, `danakt/russian-words`, MIT): 791k форм во всех падежах; ассет front-coding + gzip‑9 (729 КиБ), blob + `Int32Array`, бинарный поиск, ленивая загрузка. **Релиз 2.9.0**; тестов — 161. |
 | 2027‑01‑02 | **Доп. слова** (`assets/extra.txt.gz`, 154 формы): неологизмы/аббревиатуры/имена (`scripts/extra-words.txt`, `pnpm run extra:build`). Индекс обобщён в `core/word-index.ts` (`WordIndex`), общий сборщик `scripts/build-word-asset.mjs`. **Релиз 2.10.0**; тестов — 164. |
+| 2027‑01‑02 | **Директивы и зоны** (`core/ignore-zones.ts`: `vl-spell:disable/enable/disable-line/disable-next-line`, regex-`ignorePatterns`, `maskWithRanges`/`mergeRanges`); грамматика: **управление** (`government`), **«-ться»** (`verb-tsya`), коллокации; доп. слова расширены (~210). **Релиз 2.11.0**; тестов — 172. |
 
 ## 10. Лицензии
 

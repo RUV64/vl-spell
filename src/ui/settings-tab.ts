@@ -236,6 +236,30 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                         }));
                 },
             },
+            {
+                name: t('settings.grammarRule.tsya.name'),
+                desc: t('settings.grammarRule.tsya.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.grammarRules['verb-tsya'])
+                        .onChange((value) => {
+                            this.plugin.settings.grammarRules['verb-tsya'] = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
+                        }));
+                },
+            },
+            {
+                name: t('settings.grammarRule.government.name'),
+                desc: t('settings.grammarRule.government.desc'),
+                render: (setting) => {
+                    setting.addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings.grammarRules.government)
+                        .onChange((value) => {
+                            this.plugin.settings.grammarRules.government = value;
+                            void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
+                        }));
+                },
+            },
 
             // ─── Проверки оформления ────────────────────────────────────
             {
@@ -319,6 +343,23 @@ export class SpellcheckerSettingTab extends PluginSettingTab {
                             this.plugin.settings.autoLanguage = value;
                             void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
                         }));
+                },
+            },
+            {
+                name: t('settings.ignorePatterns.name'),
+                desc: t('settings.ignorePatterns.desc'),
+                render: (setting) => {
+                    setting.addTextArea((area) => {
+                        area.setValue(this.plugin.settings.ignorePatterns.join('\n'))
+                            .onChange((value) => {
+                                this.plugin.settings.ignorePatterns = value
+                                    .split('\n').map((line) => line.trim()).filter((line) => line.length > 0);
+                                void this.plugin.saveSettings().then(() => this.plugin.updateLiveCheck());
+                            });
+                        area.inputEl.rows = 4;
+                        area.inputEl.addClass('vl-spell-textarea');
+                        area.inputEl.addClass('vl-spell-textarea-mono');
+                    });
                 },
             },
             {
